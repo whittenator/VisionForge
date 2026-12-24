@@ -1,0 +1,8 @@
+# Lets the server's own worker use its AMD GPUs. Chosen by scripts/setup.sh.
+services:
+  worker:
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - "${GPU_GROUP:-render}"

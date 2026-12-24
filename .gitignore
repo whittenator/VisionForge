@@ -63,3 +63,5 @@ tmp/
 # 7) Misc
 .ipynb_checkpoints/
 .envrc
+# 7) Backups
+/backups/

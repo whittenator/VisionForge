@@ -1,3 +1,5 @@
+> **Out of date.** This describes the code before 1.0 was rebuilt. See `specs/005-v1-release/`.
+
 # VisionForge — Platform Audit (Bugs & Production Readiness)
 
 Date: 2026-06-09

@@ -30,6 +30,8 @@ class Settings(BaseSettings):
 
     # Address people and workers use to reach this installation.
     public_url: str = "https://localhost"
+    # Where to get the private certificate that workers must trust. Answers 404 if there is none.
+    ca_url: str = ""
     # Shared secret of the worker that ships with the server. Empty disables it.
     worker_token: str = ""
     worker_image: str = f"ghcr.io/whittenator/visionforge-worker:{VERSION}"

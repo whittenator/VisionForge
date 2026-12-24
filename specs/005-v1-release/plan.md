@@ -20,7 +20,26 @@ Sizes are relative (M medium, L large), not durations. Phase 4 can run alongside
 
 **If the date matters more than scope:** phases 1 to 5 plus 9 make a usable image-only 1.0. Video is the largest new feature and the best candidate to move to 1.1.
 
-## Decisions to approve
+## Decided
+
+RF-DETR replaces YOLO, SeaweedFS replaces MinIO, workers connect only through the API, video moves to 1.1, and there is no older installation to upgrade.
+
+## What was built differently from this plan
+
+With no installation to upgrade and workers using only the API, much of the old structure had no purpose left. It was rebuilt instead of repaired:
+
+| Planned | Built | Why |
+|---|---|---|
+| Keep Celery and Redis | Jobs are rows in Postgres | Workers no longer talk to a queue. Two fewer systems to run and secure |
+| Short-lived storage links for workers and browsers | Files go through the API | The storage never needs an address of its own |
+| Grafana dashboards | Problems shown in the app; optional Prometheus | Grafana is AGPL |
+| Postgres with pgvector | Plain Postgres | Image vectors are compared in memory during a round |
+| Workspaces, datasets and versions | One set of images per project, with automatic versions | One team does not need the extra levels |
+| Large RF-DETR sizes | Nano, Small and Medium | Three clear choices |
+| Keypoint training | Points can be labeled and exported | It is a preview in RF-DETR. Moved to 1.1 |
+| Separate Compose files for production | One Compose file, always production | Fewer ways to get it wrong |
+
+## The decisions in detail
 
 ### 1. Storage: replace MinIO with SeaweedFS
 Apache-2.0, S3-compatible, and it handled upload, download and signed links in this review with the existing client. Garage is AGPL; RustFS is newer. Browser uploads (CORS) still need testing. Pin the version and keep any S3 service usable through settings.

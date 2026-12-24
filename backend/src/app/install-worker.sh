@@ -20,7 +20,7 @@ docker info >/dev/null 2>&1 || { echo "Docker is not running, or this user may n
 options=()
 case "$VF_GPU" in
   cuda) options+=(--gpus all) ;;
-  rocm) options+=(--device /dev/kfd --device /dev/dri --group-add video) ;;
+  rocm) options+=(--device /dev/kfd --device /dev/dri --group-add "$(stat -c %g /dev/kfd)") ;;
   cpu) ;;
   *) echo "VF_GPU must be cuda, rocm or cpu, not '$VF_GPU'" >&2; exit 1 ;;
 esac

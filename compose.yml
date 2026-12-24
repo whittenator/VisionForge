@@ -18,6 +18,7 @@ services:
       - "${HTTPS_PORT:-443}:443"
     volumes:
       - caddy:/data
+      - ./certificates:/certificates:ro
     depends_on:
       api: { condition: service_healthy }
     healthcheck:
@@ -35,6 +36,7 @@ services:
       ENVIRONMENT: production
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ./scripts/setup.sh first}
       S3_SECRET_KEY: ${S3_SECRET_KEY:?Run ./scripts/setup.sh first}
+      CA_URL: http://web:8080/ca.crt
       WORKER_TOKEN: ${WORKER_TOKEN:?Run ./scripts/setup.sh first}
       PUBLIC_URL: ${PUBLIC_URL:?Run ./scripts/setup.sh first}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}

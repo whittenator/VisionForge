@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import base64
+import urllib.error
+import urllib.request
 import uuid
 from pathlib import Path
 from typing import Any, Literal
 
+import structlog
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
@@ -20,6 +24,7 @@ from app.security import admin, viewer
 from app.services import audit, jobs
 from app.settings import get_settings
 
+log = structlog.get_logger()
 router = APIRouter(prefix="/api/workers", tags=["workers"])
 INSTALLER = Path(__file__).resolve().parent.parent / "install-worker.sh"
 GPU = Literal["cuda", "rocm", "cpu"]
@@ -50,10 +55,29 @@ def worker_out(db: Session, worker: Worker) -> dict[str, Any]:
 def install_command(token: str, gpu: str) -> str:
     s = get_settings()
     url = s.public_url.rstrip("/")
+    get, extra = "curl -fsSL", ""
+    if certificate := _private_certificate(s.ca_url):
+        # The command carries the certificate, so the machine needs no setup to trust it.
+        encoded = base64.b64encode(certificate).decode()
+        get = f"echo {encoded} | base64 -d > visionforge-ca.pem && {get} --cacert visionforge-ca.pem"
+        extra = " VF_CA_FILE=visionforge-ca.pem"
     return (
-        f"curl -fsSL {url}/api/workers/install.sh | "
-        f"VF_URL={url} VF_TOKEN={token} VF_GPU={gpu} VF_IMAGE={s.worker_image} bash"
+        f"{get} {url}/api/workers/install.sh | "
+        f"VF_URL={url} VF_TOKEN={token} VF_GPU={gpu} VF_IMAGE={s.worker_image}{extra} bash"
     )
+
+
+def _private_certificate(url: str) -> bytes | None:
+    if not url:
+        return None
+    try:
+        with urllib.request.urlopen(url, timeout=3) as response:
+            return bytes(response.read())
+    except urllib.error.HTTPError:
+        return None  # the site has a public certificate
+    except OSError as exc:
+        log.warning("cannot read the private certificate", error=str(exc))
+        return None
 
 
 def _check_name(db: Session, name: str, worker: Worker | None = None) -> str:

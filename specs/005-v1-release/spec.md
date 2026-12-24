@@ -1,6 +1,6 @@
 # VisionForge v1.0: Production Readiness Review
 
-**Date:** 2026-12-24 · **Status:** awaiting approval, no product code changed
+**Date:** 2026-12-24 · **Status:** approved and built, except video, which moved to 1.1. This is the review of the old code; `tasks.md` has what was done
 **Supersedes:** `AUDIT.md` and `specs/production-readiness-audit.md`, whose "fixed" claims did not hold up against a real Postgres and object store.
 
 ## Verdict
@@ -12,7 +12,7 @@ The common cause: tests use SQLite tables built from the Python models, with sto
 ## Release scope (agreed)
 
 - Self-hosted with Docker Compose, for one team.
-- Must work in 1.0: image labeling to training, video annotation with tracking, active learning, remote GPU workers.
+- Must work in 1.0: image labeling to training, active learning, remote GPU workers. Video was moved to 1.1.
 - No AGPL dependencies, so Ultralytics YOLO must be replaced.
 
 ## How this was checked
