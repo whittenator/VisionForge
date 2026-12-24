@@ -1,29 +1,13 @@
-// ESLint v9 flat config
-import js from "@eslint/js";
-import react from "eslint-plugin-react";
-import globals from "globals";
+import js from '@eslint/js';
+import a11y from 'eslint-plugin-jsx-a11y';
+import hooks from 'eslint-plugin-react-hooks';
+import ts from 'typescript-eslint';
 
-export default [
+export default ts.config(
+  { ignores: ['dist', 'playwright-report', 'test-results'] },
   js.configs.recommended,
-  {
-    files: ["src/**/*.{js,jsx,ts,tsx}", "vite.config.ts"],
-    languageOptions: {
-      ecmaVersion: 2023,
-      sourceType: "module",
-      // A flat config needs real global names (console, setInterval,
-      // structuredClone, Image, ...), not env flags like `browser: true`
-      // (which would just declare a single global literally named "browser").
-      globals: { ...globals.browser, ...globals.node },
-      parserOptions: {
-        ecmaFeatures: { jsx: true },
-      },
-    },
-    plugins: { react },
-    rules: {
-      ...react.configs.recommended.rules,
-      "react/react-in-jsx-scope": "off",
-      "react/prop-types": "off",
-    },
-    settings: { react: { version: "detect" } },
-  },
-];
+  ...ts.configs.recommended,
+  a11y.flatConfigs.recommended,
+  { plugins: { 'react-hooks': hooks }, rules: hooks.configs.recommended.rules },
+  { files: ['*.config.js'], languageOptions: { globals: { process: 'readonly' } } },
+);

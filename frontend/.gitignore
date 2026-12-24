@@ -1,8 +1,4 @@
-# Frontend-specific ignores (in addition to root)
-/node_modules/
-/.vite/
-/.cache/
-/dist/
-/playwright-report/
-/test-results/
-*.tsbuildinfo
+node_modules
+dist
+playwright-report
+test-results

@@ -106,9 +106,11 @@ class Objects:
         best = f1.max()
         if best <= 0:
             return 0.5
-        # Many thresholds can be equally good. The middle one is the safest choice.
-        good = scores[f1 >= best - 0.005]
-        return float(np.clip(round((good.max() + good.min()) / 2, 2), 0.1, 0.9))
+        # Many thresholds can be equally good, down to the first score that makes it worse.
+        # The middle one is the safest choice.
+        good = np.flatnonzero(f1 >= best - 0.005)
+        below = scores[good[-1] + 1] if good[-1] + 1 < len(scores) else 0.0
+        return float(np.clip(round((scores[good[0]] + below) / 2, 2), 0.1, 0.9))
 
     def _average_precision(self) -> COCOeval:
         coco = COCO()

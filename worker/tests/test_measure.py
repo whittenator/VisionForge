@@ -122,3 +122,12 @@ def test_outline_follows_the_mask() -> None:
     x, y, w, h = shapes.to_box("polygon", {"points": points})
     assert (x, y, w, h) == pytest.approx((100, 50, 100, 100), abs=6)
     assert shapes.outline(np.full((40, 40), -5.0), 400, 200) is None
+
+
+def test_threshold_leaves_room_below_the_least_sure_correct_answer() -> None:
+    scores = measure.Objects("detect", CLASSES)
+    scores.add(image((0, box(0, 0))), [found("a", 0.9, box(0, 0))])
+    assert scores.best_threshold() == 0.45
+    # A wrong answer below it moves the line halfway between the two.
+    scores.add(image(), [found("a", 0.5, box(60, 60))])
+    assert scores.best_threshold() == 0.7
