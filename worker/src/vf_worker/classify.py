@@ -67,6 +67,15 @@ def _load_start(network: nn.Module, path: Path, own: bool) -> None:
     network.load_state_dict(usable, strict=False)
 
 
+def _train_mode(network: nn.Module) -> None:
+    network.train()
+    # Batch statistics from a few small batches are too noisy to use. Relearning them made models
+    # that were right in training and wrong afterwards, so the ones from ImageNet are kept.
+    for module in network.modules():
+        if isinstance(module, nn.modules.batchnorm._BatchNorm):
+            module.eval()
+
+
 @torch.no_grad()
 def _validate(network: nn.Module, loader: Any, device: str, classes: int) -> tuple[float, float]:
     """Return the average recall over classes, and the loss."""
@@ -157,7 +166,7 @@ def train(
         if epoch - best["epoch"] >= patience and best["state"]:
             print(f"No improvement for {patience} passes, stopping early")
             break
-        network.train()
+        _train_mode(network)
         total = 0.0
         for n, (images, targets) in enumerate(loader):
             images, targets = images.to(device), targets.to(device)

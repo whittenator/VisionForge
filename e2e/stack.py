@@ -157,6 +157,8 @@ def check(stack: Stack, task: str, count: int = 60) -> None:
         f"after one round: {old['scores'][0]['primary']:.2f} before, {new['scores'][0]['primary']:.2f} now"
     )
 
+    assert new["scores"][0]["primary"] >= 0.7, "Training further made the model worse"
+
     fmt = "folders" if task == "classify" else "coco"
     job = stack("POST", f"{base}/export", json={"format": fmt})
     stack.wait(job["id"])
