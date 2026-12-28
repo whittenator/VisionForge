@@ -13,7 +13,9 @@ import sys
 from importlib.metadata import Distribution, distributions
 
 # LGPL is allowed: those packages are used unmodified, as separate libraries.
-BLOCKED = re.compile(r"\bA?GPL|Affero|(?<!Lesser )General Public License|SSPL|BUSL|Commons Clause", re.I)
+BLOCKED = re.compile(
+    r"\bA?GPL|Affero|(?<!Lesser )General Public License|SSPL|BUSL|Commons Clause", re.I
+)
 ALLOWED = re.compile(
     r"MIT|BSD|Apache|ISC|PSF|Python Software|MPL|Mozilla|LGPL|Lesser General|HPND|Zlib|Unlicense|CC0"
     r"|CNRI|NVIDIA Proprietary|NVIDIA-Proprietary|Public Domain",
@@ -58,7 +60,9 @@ def main() -> None:
         for row in sorted(set(rows), key=lambda r: r[0].lower()):
             print("| " + " | ".join(row) + " |")
     if problems:
-        sys.exit("These licenses are not allowed or not known:\n  " + "\n  ".join(sorted(set(problems))))
+        sys.exit(
+            "These licenses are not allowed or not known:\n  " + "\n  ".join(sorted(set(problems)))
+        )
     print(f"{len(rows)} packages, all with an allowed license", file=sys.stderr)
 
 

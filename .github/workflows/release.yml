@@ -16,6 +16,8 @@ jobs:
     needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    # AMD support is experimental, so it must not hold up a release.
+    continue-on-error: ${{ matrix.variant == 'rocm' }}
     permissions: { contents: read, packages: write }
     strategy:
       fail-fast: false

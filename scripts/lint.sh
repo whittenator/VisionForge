@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 for part in backend worker; do
   (cd "$part" && ruff check . && black --check -q . && mypy src)
 done
-ruff check e2e && black --check -q -l 100 e2e
+ruff check --config backend/pyproject.toml e2e scripts && black --check -q -l 100 e2e scripts
 (cd frontend && npm run -s lint && npx tsc)
 shellcheck scripts/*.sh backend/src/app/install-worker.sh
 echo "All checks passed"

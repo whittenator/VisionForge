@@ -9,6 +9,8 @@ import zipfile
 import pytest
 from tests.conftest import Client, add_images, label, make_project, picture, run_server_jobs
 
+from app.services import archives
+
 
 def _export(dev: Client, project: dict, fmt: str) -> bytes:
     base = f"/api/projects/{project['id']}"
@@ -160,3 +162,18 @@ def test_problems_are_reported_not_hidden(dev: Client) -> None:
 def test_unusable_archives_fail_with_a_reason(dev: Client, data: bytes) -> None:
     done = _import(dev, make_project(dev), data)
     assert done["status"] == "failed" and done["error"]
+
+
+def test_images_that_differ_only_by_ending_keep_their_own_labels() -> None:
+    items = [
+        {"id": f"{n}2345678", "file": f, "key": f"x{f[-4:]}"}
+        for n, f in enumerate(("a.jpg", "a.png"))
+    ]
+    names = archives._unique_names(items)
+    assert len({name.split(".")[0] for name in names.values()}) == 2
+
+
+@pytest.mark.parametrize("name", [".", "..", "a/b", "..\\x"])
+def test_class_folders_stay_inside_the_archive(name: str) -> None:
+    folder = archives._folder(name)
+    assert folder not in (".", "..") and not set("/\\") & set(folder)

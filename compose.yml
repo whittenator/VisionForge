@@ -43,6 +43,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       SESSION_HOURS: ${SESSION_HOURS:-168}
       WORKER_IMAGE: ${WORKER_IMAGE:-ghcr.io/whittenator/visionforge-worker:1.0.0}
+    networks: [default, data]
     depends_on:
       postgres: { condition: service_healthy }
       storage: { condition: service_healthy }
@@ -75,6 +76,7 @@ services:
   postgres:
     image: postgres:17.12
     restart: unless-stopped
+    networks: [data]
     environment:
       POSTGRES_USER: visionforge
       POSTGRES_DB: visionforge
@@ -93,6 +95,7 @@ services:
   storage:
     image: chrislusf/seaweedfs:4.59
     restart: unless-stopped
+    networks: [data]
     command: server -dir=/data -ip=storage -ip.bind=0.0.0.0 -s3 -master.volumeSizeLimitMB=1024 -volume.max=0
     environment:
       AWS_ACCESS_KEY_ID: visionforge
@@ -120,6 +123,11 @@ services:
     ports:
       - "127.0.0.1:9090:9090"
     logging: *logging
+
+# Only the API reaches the database and storage. Workers cannot, not even the server's own.
+networks:
+  data:
+    internal: true
 
 volumes:
   caddy:

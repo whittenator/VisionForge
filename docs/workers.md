@@ -46,4 +46,4 @@ docker rm -f visionforge-worker && docker volume rm visionforge-worker
 
 ## What was tested
 
-Training without a GPU is tested with every change. The NVIDIA and AMD images use the same code, but have not yet been tested on real GPUs by this project. AMD is experimental.
+Training without a GPU is tested with every change. The NVIDIA and AMD images use the same code, but this project has not yet tested them on real GPUs. For AMD, not even the image build has been tested, so treat it as experimental.

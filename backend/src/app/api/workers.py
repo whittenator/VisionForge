@@ -59,7 +59,9 @@ def install_command(token: str, gpu: str) -> str:
     if certificate := _private_certificate(s.ca_url):
         # The command carries the certificate, so the machine needs no setup to trust it.
         encoded = base64.b64encode(certificate).decode()
-        get = f"echo {encoded} | base64 -d > visionforge-ca.pem && {get} --cacert visionforge-ca.pem"
+        get = (
+            f"echo {encoded} | base64 -d > visionforge-ca.pem && {get} --cacert visionforge-ca.pem"
+        )
         extra = " VF_CA_FILE=visionforge-ca.pem"
     return (
         f"{get} {url}/api/workers/install.sh | "

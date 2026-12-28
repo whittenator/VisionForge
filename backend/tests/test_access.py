@@ -192,3 +192,11 @@ def test_production_refuses_weak_secrets(value: str) -> None:
     for name in ("postgres_password", "s3_secret_key"):
         with pytest.raises(ValueError, match="weak secrets"):
             Settings(environment="production", **{**good, name: value})
+
+
+def test_links_are_not_written_to_the_log(
+    anonymous: Client, capsys: pytest.CaptureFixture[str]
+) -> None:
+    anonymous.get("/api/auth/links/very-secret-link")
+    printed = capsys.readouterr().out
+    assert "/api/auth/links/{token}" in printed and "very-secret-link" not in printed

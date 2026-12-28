@@ -1,4 +1,4 @@
-# The versions here are also used by the cpu and rocm images. See the Dockerfile.
+# For the cuda image. The versions for cpu and rocm are in the Dockerfile.
 onnxruntime-gpu[cuda,cudnn]==1.32.0
 torch==2.16.0
 torchvision==0.29.2

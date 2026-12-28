@@ -42,7 +42,9 @@ def project_with_labels(stack: Stack, task: str, count: int = 24) -> Any:
 
 
 def second_worker(stack: Stack, folder: str) -> None:
-    created = stack("POST", "/api/workers", json={"name": f"second {time.time():.0f}", "gpu": "cpu"})
+    created = stack(
+        "POST", "/api/workers", json={"name": f"second {time.time():.0f}", "gpu": "cpu"}
+    )
     path = f"/api/workers/{created['id']}"
     subprocess.run(["bash", "-c", created["command"]], cwd=folder, check=True)
     until("The second worker is online", lambda: online(stack, created["id"]), 120)
@@ -56,7 +58,8 @@ def second_worker(stack: Stack, folder: str) -> None:
     logs = ["docker", "logs", "--tail", "20", "visionforge-worker"]
     until(
         "Once removed, it is locked out",
-        lambda: b"Cannot reach the server" in subprocess.run(logs, capture_output=True).stdout,
+        lambda: b"Cannot reach the server"
+        in subprocess.run(logs, check=False, capture_output=True).stdout,
         60,
     )
     stack("DELETE", f"/api/projects/{project['id']}")

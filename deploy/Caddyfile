@@ -3,6 +3,7 @@
 	# So that the site also opens by IP address, where browsers send no name.
 	default_sni {$SITE_ADDRESS}
 	servers {
+		protocols h1 h2
 		timeouts {
 			read_header 10s
 		}

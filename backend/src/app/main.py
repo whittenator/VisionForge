@@ -72,6 +72,13 @@ for module in (
     app.include_router(module.router)
 
 
+def _loggable(request: Request) -> str:
+    # Whoever can read the log must not be able to use someone's invitation.
+    if request.url.path.startswith("/api/auth/links/"):
+        return "/api/auth/links/{token}"
+    return request.url.path
+
+
 @app.middleware("http")
 async def observe(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
@@ -83,7 +90,7 @@ async def observe(
     try:
         response = await call_next(request)
     except Exception:
-        log.exception("request failed", method=request.method, path=request.url.path)
+        log.exception("request failed", method=request.method, path=_loggable(request))
         response = JSONResponse(
             {"detail": f"Something went wrong on the server. Reference: {request_id}"},
             status_code=500,
@@ -97,7 +104,7 @@ async def observe(
         log.info(
             "request",
             method=request.method,
-            path=request.url.path,
+            path=_loggable(request),
             status=response.status_code,
             ms=round(elapsed * 1000, 1),
         )

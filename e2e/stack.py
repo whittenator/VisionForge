@@ -66,7 +66,9 @@ class Stack:
             if job["status"] not in ("queued", "running"):
                 if job["status"] != "succeeded":
                     log = "\n".join(x["line"] for x in self("GET", f"/api/jobs/{job_id}/logs"))
-                    raise AssertionError(f"{job['title']}: {job['status']} {job['error']}\n{log[-5000:]}")
+                    raise AssertionError(
+                        f"{job['title']}: {job['status']} {job['error']}\n{log[-5000:]}"
+                    )
                 return job
             time.sleep(1)
         raise AssertionError(f"Job {job_id} did not finish in time")
@@ -102,7 +104,9 @@ def check(stack: Stack, task: str, count: int = 40) -> None:
     run = stack("GET", f"/api/runs/{run['id']}")
     model = stack("GET", f"/api/models/{run['model_id']}")
     score = model["scores"][0]
-    say(f"trained in {time.monotonic() - started:.0f} s, {score['primary_name']} {score['primary']:.2f}")
+    say(
+        f"trained in {time.monotonic() - started:.0f} s, {score['primary_name']} {score['primary']:.2f}"
+    )
     assert score["primary"] >= 0.7, "The model did not learn"
     assert run["history"] and stack("GET", f"/api/jobs/{run['job']['id']}/logs")
     report = stack("GET", f"/api/evaluations/{score['id']}")
@@ -131,14 +135,21 @@ def check(stack: Stack, task: str, count: int = 40) -> None:
         label(stack, project, task, image["id"], answers[image["id"]])
     assert stack("GET", f"/api/rounds/{learning['id']}")["state"] == "ready"
     options = {**SETTINGS[task], "epochs": 2}
-    body = {"size": "fast", "options": options, "base_model_id": model["id"], "round_id": learning["id"]}
+    body = {
+        "size": "fast",
+        "options": options,
+        "base_model_id": model["id"],
+        "round_id": learning["id"],
+    }
     run = stack("POST", f"{base}/runs", json=body)
     stack.wait(run["job"]["id"])
     for job in stack("GET", f"/api/jobs?project_id={project['id']}"):
         stack.wait(job["id"])
     new, old = stack("GET", f"/api/models?project_id={project['id']}")
     assert new["scores"][0]["version"] == old["scores"][0]["version"] == 2
-    say(f"after one round: {old['scores'][0]['primary']:.2f} before, {new['scores'][0]['primary']:.2f} now")
+    say(
+        f"after one round: {old['scores'][0]['primary']:.2f} before, {new['scores'][0]['primary']:.2f} now"
+    )
 
     fmt = "folders" if task == "classify" else "coco"
     job = stack("POST", f"{base}/export", json={"format": fmt})

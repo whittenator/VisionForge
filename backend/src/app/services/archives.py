@@ -71,12 +71,17 @@ def _unique_names(items: list[dict[str, Any]]) -> dict[str, str]:
     for image in items:
         suffix = PurePosixPath(image["key"]).suffix
         stem = PurePosixPath(image["file"].replace("\\", "/")).stem or "image"
-        name = f"{stem}{suffix}"
-        seen[name.lower()] += 1
-        if seen[name.lower()] > 1:
-            name = f"{stem}-{image['id'][:8]}{suffix}"
-        names[image["id"]] = name
+        # Compared without the ending, because YOLO label files are named after the stem.
+        seen[stem.lower()] += 1
+        if seen[stem.lower()] > 1:
+            stem = f"{stem}-{image['id'][:8]}"
+        names[image["id"]] = f"{stem}{suffix}"
     return names
+
+
+def _folder(class_name: str) -> str:
+    name = class_name.replace("/", "_").replace("\\", "_")
+    return name.replace(".", "_") if name in (".", "..") else name
 
 
 def _coco(manifest: dict[str, Any], names: dict[str, str]) -> dict[str, Any]:
@@ -164,7 +169,7 @@ def export(
                     archive.writestr(label_path, _yolo_lines(image))
                 else:
                     class_name = manifest["classes"][image["labels"][0]["class"]]["name"]
-                    path = f"{split}/{class_name.replace('/', '_')}/{name}"
+                    path = f"{split}/{_folder(class_name)}/{name}"
                 archive.writestr(path, storage.get_bytes(image["key"]))
                 progress((n + 1) / len(items) * 0.95, f"Packed {n + 1} of {len(items)} images")
             if fmt == "coco":
