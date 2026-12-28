@@ -123,10 +123,16 @@ Ran on a scratch copy: Compose services, API, Celery worker, frontend, and an ag
 
 ## Definition of done for 1.0
 
-1. On a clean machine, the documented install reaches a working sign-in page.
-2. An automated browser test, on the real stack, does: create project, upload, label, train, evaluate, export.
-3. Equivalent tests pass for video tracking, one active learning round, and a job on a second machine.
-4. No AGPL package in any shipped image.
-5. A stranger cannot create an account, and each role can do only what it should.
-6. Backup and restore has been rehearsed.
-7. Someone new to the product completes item 2 without help.
+| # | Goal | State |
+|---|---|---|
+| 1 | On a clean machine, the documented install reaches a working sign-in page | Done, in CI |
+| 2 | A browser test on the real stack: create, upload, label, train, score, export | Done, in CI, with accessibility checks on every page |
+| 3 | The same for an active learning round and a job on a second worker | Done, in CI. The second worker ran on the same machine, connected by the real install command |
+| 4 | No AGPL package in any shipped image | Done, checked in CI |
+| 5 | A stranger cannot create an account, and each role can do only what it should | Done. Every route is tested with every role |
+| 6 | Backup and restore has been rehearsed | Done, in CI |
+| 7 | Someone new to the product completes item 2 without help | **Open.** Needs a person |
+
+Also measured: with 5,000 images and 10 people working without a pause, 95% of page requests took under 0.16 s (4 cores, no GPU).
+
+**Not tested:** real NVIDIA or AMD GPUs, the build of the AMD image, a public certificate from Let's Encrypt, and use on a real project.

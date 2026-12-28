@@ -95,6 +95,8 @@ jobs:
           E2E_PASSWORD="$(sed -n 's/^ADMIN_PASSWORD=//p' ../.env)"
           export E2E_PASSWORD E2E_URL=https://172.17.0.1
           npm run e2e
+      - name: Upgrade script
+        run: ./scripts/upgrade.sh
       - name: What happened
         if: failure()
         run: docker compose ps -a && docker compose logs --no-color --tail 300

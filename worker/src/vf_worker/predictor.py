@@ -41,6 +41,8 @@ class Predictor:
         self.std = np.asarray(info["std"], dtype=np.float32)
 
     def _prepare(self, image: Image.Image) -> np.ndarray:
+        # Smoothed while shrinking, exactly as in training. RFDETR.predict() does not do this
+        # by default, so its scores differ slightly from these on large images.
         small = image.convert("RGB").resize((self.size, self.size), Image.Resampling.BILINEAR)
         pixels = (np.asarray(small, dtype=np.float32) / 255 - self.mean) / self.std
         return pixels.transpose(2, 0, 1)[None]

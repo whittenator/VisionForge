@@ -9,5 +9,6 @@ pillow
 psutil
 pycocotools
 pytorch-lightning
+# Not rfdetr[augment]: it changes how images are shrunk in training. See predictor.py.
 rfdetr[train]
 timm
