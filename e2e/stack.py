@@ -83,7 +83,7 @@ def label(stack: Stack, project: Any, task: str, image_id: str, answers: Any) ->
     stack("PUT", f"/api/images/{image_id}/labels", json=body)
 
 
-def check(stack: Stack, task: str, count: int = 40) -> None:
+def check(stack: Stack, task: str, count: int = 60) -> None:
     say = lambda text: print(f"[{task}] {text}", flush=True)  # noqa: E731
     body = {"name": f"e2e {task} {time.time():.0f}", "task": task, "classes": CLASSES}
     project = stack("POST", "/api/projects", json=body)
@@ -95,6 +95,11 @@ def check(stack: Stack, task: str, count: int = 40) -> None:
         answers[image["id"]] = labels
         if seed < count:
             label(stack, project, task, image["id"], labels)
+    # Left to chance, so few images can put one odd picture in charge of the whole score.
+    ids = list(answers)[:count]
+    for split, chosen_ids in (("train", ids[20:]), ("val", ids[:10]), ("test", ids[10:20])):
+        body = {"image_ids": chosen_ids, "split": split}
+        stack("POST", f"{base}/images/update", json=body)
     say(f"labeled {count} images")
 
     started = time.monotonic()
@@ -107,6 +112,7 @@ def check(stack: Stack, task: str, count: int = 40) -> None:
     say(
         f"trained in {time.monotonic() - started:.0f} s, {score['primary_name']} {score['primary']:.2f}"
     )
+    say("score after each pass: " + " ".join(f"{h.get('score', 0):.2f}" for h in run["history"]))
     assert score["primary"] >= 0.7, "The model did not learn"
     assert run["history"] and stack("GET", f"/api/jobs/{run['job']['id']}/logs")
     report = stack("GET", f"/api/evaluations/{score['id']}")
