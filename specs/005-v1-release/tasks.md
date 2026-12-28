@@ -38,7 +38,7 @@
 - [x] T303 Move prediction, suggestions, evaluation and scoring to the new models
 - [x] T304 Remove Ultralytics from code, images, UI, settings and docs [C11]
 - [x] T305 CI license check that blocks AGPL and GPL additions
-- [ ] T306 Choose and add a LICENSE; list third-party licenses, including weights. *Open: third-party list done; **the owner must choose the license***
+- [x] T306 Choose and add a LICENSE (Apache-2.0); list third-party licenses, including weights
 
 **Done when:** the full loop passes with no AGPL package in any image.
 

@@ -47,3 +47,7 @@ Workers ask the API for jobs and send back results. They never see the database 
 Models: [RF-DETR](https://github.com/roboflow/rf-detr) for objects and [timm](https://github.com/huggingface/pytorch-image-models) for whole images, both Apache-2.0. No part of VisionForge depends on AGPL software. See [THIRD_PARTY.md](THIRD_PARTY.md).
 
 Planned for 1.1: video, and training on points.
+
+## License
+
+[Apache-2.0](LICENSE). The software it uses is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
