@@ -95,7 +95,6 @@ The NVIDIA image also contains the CUDA libraries, under the [NVIDIA CUDA EULA](
 | annotated-types | 0.8.0 | MIT |
 | anyio | 4.16.0 | MIT |
 | attrs | 26.1.0 | MIT |
-| av | 18.1.1 | BSD-3-Clause |
 | certifi | 2026.11.20 | Mozilla Public License 2.0 (MPL 2.0) |
 | charset-normalizer | 3.5.3 | MIT |
 | click | 8.5.1 | BSD-3-Clause |

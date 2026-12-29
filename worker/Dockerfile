@@ -6,7 +6,9 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_
 WORKDIR /srv
 
 COPY requirements.txt requirements-cuda.txt ./
-RUN pip install --no-deps --require-hashes -r requirements.txt
+# "av" brings GPL video encoders along. supervision asks for it, but only for functions that are
+# not used here. Removed in the same step, so that no layer of the image contains it.
+RUN pip install --no-deps --require-hashes -r requirements.txt && pip uninstall -y av
 
 # PyPI has PyTorch for NVIDIA. The other builds come from PyTorch's own index.
 # For AMD that index is behind, so these are the newest versions that exist as a pair.
