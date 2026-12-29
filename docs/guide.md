@@ -93,6 +93,8 @@ Under **Videos** you add recordings, also of several hours. MP4, MOV, MKV, WebM,
 
 **Pick a part.** Look through the overview, set a start and an end, and press **Cut this section**. 5 frames per second is enough for most tracking. A section can have up to 3,000 frames, which is 10 minutes at that rate.
 
+![Two objects tracked by a model](images/tracking.png)
+
 **Track objects** (in projects that find objects):
 
 1. Draw a box around an object.
