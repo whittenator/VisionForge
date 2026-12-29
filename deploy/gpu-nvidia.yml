@@ -1,0 +1,10 @@
+# Lets the server's own worker use its NVIDIA GPUs. Chosen by scripts/setup.sh.
+services:
+  worker:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

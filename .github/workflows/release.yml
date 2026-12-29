@@ -1,0 +1,66 @@
+# Pushing a tag such as v1.0.0 tests it, publishes the images and drafts a release.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    # AMD support is experimental, so it must not hold up a release.
+    continue-on-error: ${{ matrix.variant == 'rocm' }}
+    permissions: { contents: read, packages: write }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: api, context: backend, file: backend/Dockerfile }
+          - { image: web, context: ., file: deploy/web.Dockerfile }
+          - { image: worker, context: worker, file: worker/Dockerfile, variant: cpu }
+          - { image: worker, context: worker, file: worker/Dockerfile, variant: cuda }
+          - { image: worker, context: worker, file: worker/Dockerfile, variant: rocm }
+    env:
+      VARIANT: ${{ matrix.variant }}
+      REPOSITORY: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag must match the version in the code
+        run: grep -qx "VERSION = \"${GITHUB_REF_NAME#v}\"" backend/src/app/settings.py
+      - name: Make room for the GPU images
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+      - name: Build
+        run: |
+          image="ghcr.io/${REPOSITORY,,}-${{ matrix.image }}:${GITHUB_REF_NAME#v}${VARIANT:+-$VARIANT}"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          docker build --pull -t "$image" -f "${{ matrix.file }}" ${VARIANT:+--build-arg VARIANT=$VARIANT} \
+            --label "org.opencontainers.image.source=https://github.com/$REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" "${{ matrix.context }}"
+      - name: Licenses
+        if: matrix.image != 'web'
+        run: docker run --rm -v "$PWD/scripts:/s:ro" "$IMAGE" python /s/licenses.py
+      - name: Publish
+        env: { TOKEN: "${{ github.token }}" }
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+
+  draft:
+    needs: images
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Draft the release, for a person to publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          sed -n "/^## ${GITHUB_REF_NAME#v}/,/^## /{//!p}" CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "VisionForge ${GITHUB_REF_NAME#v}" --notes-file notes.md

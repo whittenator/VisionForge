@@ -1,0 +1,14 @@
+# Installed by the Dockerfile together with the right build of PyTorch and ONNX Runtime.
+flatbuffers  # for ONNX Runtime
+httpx
+numpy
+nvidia-ml-py
+onnx
+opencv-python-headless
+pillow
+psutil
+pycocotools
+pytorch-lightning
+# Not rfdetr[augment]: it changes how images are shrunk in training. See predictor.py.
+rfdetr[train]
+timm

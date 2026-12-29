@@ -1,0 +1,74 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-page: #101418;
+  --color-panel: #181e24;
+  --color-raised: #222a32;
+  --color-line: #36414c;
+  --color-field: #7b8794;
+  --color-ink: #eef2f5;
+  --color-soft: #b3bec8;
+  --color-accent: #f5b942;
+  --color-good: #5fd38d;
+  --color-warn: #ffc76b;
+  --color-bad: #ff9a8f;
+  --color-series: #3987e5;
+}
+
+@layer base {
+  body {
+    @apply bg-page text-ink;
+    font-family:
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
+  }
+  h1 {
+    @apply text-2xl font-semibold;
+  }
+  h2 {
+    @apply text-lg font-semibold;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.65);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .input {
+    @apply w-full rounded-md border border-field bg-page px-3 py-2 text-ink placeholder:text-soft disabled:opacity-60;
+  }
+  .card {
+    @apply rounded-lg border border-line bg-panel p-5;
+  }
+  .table {
+    @apply w-full text-left text-sm;
+  }
+  .table th {
+    @apply border-b border-line px-3 py-2 font-medium text-soft;
+  }
+  .table td {
+    @apply border-b border-line/60 px-3 py-2;
+  }
+  .link {
+    @apply text-accent underline-offset-2 hover:underline;
+  }
+}

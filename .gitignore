@@ -33,7 +33,6 @@ test.db
 # 3) Node / Frontend (Vite/React/Tailwind/Playwright)
 node_modules/
 pnpm-lock.yaml
-package-lock.json
 *.tsbuildinfo
 .vite/
 vite.cache/
@@ -64,3 +63,5 @@ tmp/
 # 7) Misc
 .ipynb_checkpoints/
 .envrc
+# 7) Backups
+/backups/

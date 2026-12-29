@@ -1,3 +1,5 @@
+> **Out of date.** This describes the code before 1.0 was rebuilt. See `specs/005-v1-release/`.
+
 # VisionForge — Production Readiness Audit
 
 **Date:** 2026-03-22

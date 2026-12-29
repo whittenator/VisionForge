@@ -1,151 +1,133 @@
+"""Signing in and out, and accepting one-time links."""
+
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import Response
-from pydantic import BaseModel, EmailStr, Field
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.db.deps import get_current_user, get_db
-from app.models.user import User
-from app.services import auth as auth_service
+from app import security
+from app.api.common import pick
+from app.db import get_db
+from app.models import Invite, User, UserSession, now
+from app.services import audit
 
-router = APIRouter(prefix="/auth", tags=["auth"])
-
-
-# ---------------------------------------------------------------------------
-# Request / response schemas
-# ---------------------------------------------------------------------------
+router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-class LoginRequest(BaseModel):
-    email: EmailStr
-    # bcrypt only considers the first 72 bytes; cap input well below that.
-    password: str = Field(min_length=1, max_length=128)
+class Login(BaseModel):
+    email: str = Field(max_length=320)
+    password: str = Field(max_length=1000)
 
 
-class SignupRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=255)
-    email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
-    acceptTerms: bool
+class Accept(BaseModel):
+    name: str = Field("", max_length=200)
+    password: str = Field(max_length=1000)
 
 
-class TokenRefreshRequest(BaseModel):
-    refresh_token: str
+class ChangePassword(BaseModel):
+    current: str = Field(max_length=1000)
+    new: str = Field(max_length=1000)
 
 
-class UserOut(BaseModel):
-    id: str
-    email: str
-    name: str
+def user_out(user: User) -> dict[str, Any]:
+    return pick(user, "id", "email", "name", "role", "is_active", "created_at", "last_login_at")
 
 
-class AuthResponse(BaseModel):
-    access_token: str
-    refresh_token: str
-    token_type: str = "bearer"
-    user: UserOut
+@router.post("/login")
+def login(
+    body: Login, request: Request, response: Response, db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    email = body.email.strip().lower()
+    keys = security.throttle_keys(request, email)
+    security.check_throttle(db, keys)
+    user = db.scalar(select(User).where(User.email == email))
+    if not security.verify_password(body.password, user) or user is None:
+        security.record_failure(db, keys)
+        raise HTTPException(401, "Wrong email or password.")
+    security.clear_failures(db, keys)
+    security.start_session(db, response, user)
+    return user_out(user)
 
 
-class AccessTokenResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
+@router.post("/logout", status_code=204)
+def logout(request: Request, response: Response, db: Session = Depends(get_db)) -> None:
+    if token := request.cookies.get(security.COOKIE):
+        db.execute(delete(UserSession).where(UserSession.token_hash == security.hash_token(token)))
+        db.commit()
+    response.delete_cookie(security.COOKIE, path="/")
 
 
-# ---------------------------------------------------------------------------
-# Routes
-# ---------------------------------------------------------------------------
+@router.get("/me")
+def me(user: User = Depends(security.viewer)) -> dict[str, Any]:
+    return user_out(user)
 
 
-@router.post("/login", response_model=AuthResponse)
-def login(req: LoginRequest) -> dict:
-    result = auth_service.authenticate(str(req.email), req.password)
-    if result is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid credentials",
-            headers={"WWW-Authenticate": "Bearer"},
+@router.post("/password", status_code=204)
+def change_password(
+    body: ChangePassword,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(security.viewer),
+) -> None:
+    keys = security.throttle_keys(request, user.email)
+    security.check_throttle(db, keys)
+    if not security.verify_password(body.current, user):
+        security.record_failure(db, keys)
+        raise HTTPException(400, "Your current password is not right.")
+    security.check_password_rules(body.new)
+    user.password_hash = security.hash_password(body.new)
+    current = security.hash_token(request.cookies[security.COOKIE])
+    security.end_sessions(db, user.id, keep=current)
+    audit.record(db, user, "password.change")
+    db.commit()
+
+
+def _open_invite(db: Session, token: str) -> Invite:
+    invite = db.scalar(
+        select(Invite).where(Invite.token_hash == security.hash_token(token)).with_for_update()
+    )
+    if invite is None or invite.used_at is not None or invite.expires_at < now():
+        raise HTTPException(404, "This link has expired or was already used. Ask for a new one.")
+    return invite
+
+
+@router.get("/links/{token}")
+def read_link(token: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+    invite = _open_invite(db, token)
+    return {"email": invite.email, "kind": "reset" if invite.user_id else "invite"}
+
+
+@router.post("/links/{token}")
+def use_link(
+    token: str, body: Accept, response: Response, db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    invite = _open_invite(db, token)
+    security.check_password_rules(body.password)
+    if invite.user_id:
+        user = db.get_one(User, invite.user_id)
+        if not user.is_active:
+            raise HTTPException(403, "This account is disabled.")
+        user.password_hash = security.hash_password(body.password)
+        security.end_sessions(db, user.id)
+        audit.record(db, user, "password.reset")
+    else:
+        if db.scalar(select(User.id).where(User.email == invite.email)):
+            raise HTTPException(409, "There is already an account for this email. Sign in instead.")
+        if not body.name.strip():
+            raise HTTPException(422, "Enter your name.")
+        user = User(
+            email=invite.email,
+            name=body.name.strip(),
+            role=invite.role,
+            password_hash=security.hash_password(body.password),
         )
-    access_token, refresh_token, auth_user = result
-    return {
-        "access_token": access_token,
-        "refresh_token": refresh_token,
-        "token_type": "bearer",
-        "user": {
-            "id": auth_user["id"],
-            "email": auth_user["email"],
-            "name": auth_user["displayName"],
-        },
-    }
-
-
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout() -> Response:
-    # Stateless JWT logout: client is responsible for discarding tokens.
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-@router.post("/signup", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-def signup(req: SignupRequest, db: Session = Depends(get_db)) -> dict:
-    if not req.acceptTerms:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Terms must be accepted",
-        )
-    try:
-        user = auth_service.register(db, name=req.name, email=str(req.email), password=req.password)
-    except auth_service.EmailAlreadyExistsError as err:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email already registered",
-        ) from err
-
-    access_token = auth_service.create_access_token(user.id, user.email)
-    refresh_token = auth_service.create_refresh_token(user.id)
-    return {
-        "access_token": access_token,
-        "refresh_token": refresh_token,
-        "token_type": "bearer",
-        "user": {
-            "id": user.id,
-            "email": user.email,
-            "name": user.name or user.email,
-        },
-    }
-
-
-@router.post("/refresh", response_model=AccessTokenResponse)
-def refresh_token(req: TokenRefreshRequest, db: Session = Depends(get_db)) -> dict:
-    payload = auth_service.decode_token(req.refresh_token)
-    if payload is None or payload.get("type") != "refresh":
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired refresh token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    user_id: str | None = payload.get("sub")
-    if not user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Could not validate credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    # The user must still exist: refresh tokens outlive account deletion.
-    user = db.get(User, user_id)
-    if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User no longer exists",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    access_token = auth_service.create_access_token(user.id, user.email)
-    return {"access_token": access_token, "token_type": "bearer"}
-
-
-@router.get("/me", response_model=UserOut)
-def me(current_user: User = Depends(get_current_user)) -> dict:
-    return {
-        "id": current_user.id,
-        "email": current_user.email,
-        "name": current_user.name or current_user.email,
-    }
+        db.add(user)
+        db.flush()
+        audit.record(db, user, "user.join", f"as {user.role}")
+    invite.used_at = now()
+    security.start_session(db, response, user)
+    return user_out(user)

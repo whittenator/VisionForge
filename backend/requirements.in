@@ -1,0 +1,14 @@
+alembic
+bcrypt
+fastapi
+minio
+numpy
+pillow
+prometheus-client
+psycopg[binary]
+pydantic-settings
+python-multipart
+pyyaml
+sqlalchemy
+structlog
+uvicorn[standard]

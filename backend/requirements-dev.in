@@ -1,0 +1,9 @@
+-r requirements.txt
+black
+httpx
+mypy
+pip-audit
+pip-licenses
+pytest
+pytest-cov
+ruff

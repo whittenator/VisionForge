@@ -1,301 +1,362 @@
+"""Projects, their classes, snapshots, imports and exports."""
+
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+import uuid
+from typing import Any, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
-from app.db.deps import get_current_user, get_db
-from app.models.dataset import Dataset
-from app.models.project import Project as ProjectModel
-from app.models.user import User
-from app.models.workspace import Membership, Role, Workspace
-from app.services.authz import require_project_access, require_workspace_access
-from app.services.project_dataset_service import (
-    VALID_TASK_TYPES,
+from app import storage
+from app.api.common import get_or_404, get_project, pick
+from app.api.jobs import job_out
+from app.db import get_db
+from app.models import (
+    ACTIVE_JOB,
+    Annotation,
+    Image,
+    Job,
+    LabelClass,
+    Project,
+    Snapshot,
+    User,
 )
-from app.services.project_dataset_service import create_dataset as svc_create_dataset
-from app.services.project_dataset_service import create_project as svc_create_project
+from app.security import developer, viewer
+from app.services import archives, audit, images, jobs, projects, snapshots
+from app.settings import get_settings
 
-router = APIRouter(prefix="/api", tags=["projects"])
-
-_DEFAULT_WORKSPACE_ID = "00000000-0000-0000-0000-000000000000"
-
-
-class ProjectCreate(BaseModel):
-    name: str
-    description: str | None = None
-    workspace_id: str | None = None
-    task_type: str | None = Field(
-        default=None,
-        description="'detect' or 'classify'. Leave unset for legacy projects.",
-    )
+router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 
-class ProjectUpdate(BaseModel):
-    name: str | None = None
-    description: str | None = None
-    task_type: str | None = None
+class NewProject(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str = Field("", max_length=5000)
+    task: Literal["detect", "segment", "classify"]
+    classes: list[str] = Field(default_factory=list, max_length=500)
 
 
-class WizardClassSpec(BaseModel):
-    name: str
-    color: str | None = None
-    description: str | None = None
+class ProjectChange(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=200)
+    description: str | None = Field(None, max_length=5000)
 
 
-class ProjectWizard(BaseModel):
-    """Single-shot endpoint that powers the multi-step new-project wizard.
-
-    Creates the project, an initial dataset with its first version, and the
-    project ClassMap in one transaction so partial state never leaks to the UI.
-    """
-
-    name: str
-    description: str | None = None
-    workspace_id: str | None = None
-    task_type: str
-    dataset_name: str = "default"
-    dataset_description: str | None = None
-    classes: list[WizardClassSpec] = Field(default_factory=list)
+class ClassBody(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
 
 
-def _list_class_names(items: list[WizardClassSpec]) -> list[str]:
-    return [c.name for c in items]
+class ClassChange(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=100)
+    color: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")
 
 
-@router.get("/projects")
-def list_projects(
-    workspace_id: str | None = Query(None),
-    page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=200),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    memberships = list(
-        db.scalars(select(Membership).where(Membership.user_id == current_user.id)).all()
-    )
-    ws_ids = list({m.workspace_id for m in memberships} | {_DEFAULT_WORKSPACE_ID})
+class ExportBody(BaseModel):
+    format: Literal["coco", "yolo", "folders"]
+    snapshot_id: uuid.UUID | None = None
 
-    base = select(ProjectModel)
-    if workspace_id:
-        require_workspace_access(db, current_user, workspace_id)
-        base = base.where(ProjectModel.workspace_id == workspace_id)
-    else:
-        base = base.where(ProjectModel.workspace_id.in_(ws_ids))
 
-    total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
-    offset = (page - 1) * page_size
-    rows = list(
-        db.scalars(
-            base.order_by(ProjectModel.created_at.desc()).offset(offset).limit(page_size)
+def class_out(c: LabelClass) -> dict[str, Any]:
+    return pick(c, "id", "name", "color")
+
+
+def project_out(project: Project, counts: dict[str, int]) -> dict[str, Any]:
+    return {
+        **pick(project, "id", "name", "description", "task", "created_at"),
+        "classes": [class_out(c) for c in project.classes],
+        "images": counts,
+    }
+
+
+def _check_name(db: Session, name: str, project: Project | None = None) -> str:
+    name = name.strip()
+    if not name:
+        raise HTTPException(422, "Enter a name.")
+    clash = db.scalar(select(Project.id).where(func.lower(Project.name) == name.lower()))
+    if clash and (project is None or clash != project.id):
+        raise HTTPException(409, f"There is already a project called {name}.")
+    return name
+
+
+@router.get("")
+def list_projects(db: Session = Depends(get_db), _: User = Depends(viewer)) -> list[dict[str, Any]]:
+    rows = list(db.scalars(select(Project).order_by(Project.created_at.desc())))
+    counts = projects.image_counts(db, [p.id for p in rows])
+    covers = dict(
+        db.execute(
+            select(Image.project_id, Image.id)
+            .where(Image.deleted_at.is_(None))
+            .ext(distinct_on(Image.project_id))
+            .order_by(Image.project_id, Image.created_at)
         ).all()
     )
-    return {
-        "items": [
-            {
-                "id": p.id,
-                "name": p.name,
-                "description": p.description,
-                "workspace_id": p.workspace_id,
-                "status": p.status,
-                "task_type": p.task_type,
-                "created_at": p.created_at.isoformat() if p.created_at else None,
-            }
-            for p in rows
-        ],
-        "total": total,
-        "page": page,
-        "page_size": page_size,
-    }
+    return [{**project_out(p, counts[p.id]), "cover_id": covers.get(p.id)} for p in rows]
 
 
-@router.get("/projects/{project_id}")
-def get_project(
-    project_id: str = Path(...),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    p = require_project_access(db, current_user, project_id)
-    datasets = list(db.scalars(select(Dataset).where(Dataset.project_id == project_id)).all())
-    return {
-        "id": p.id,
-        "name": p.name,
-        "description": p.description,
-        "workspace_id": p.workspace_id,
-        "status": p.status,
-        "task_type": p.task_type,
-        "dataset_count": len(datasets),
-        "created_at": p.created_at.isoformat() if p.created_at else None,
-    }
-
-
-@router.post("/projects", status_code=201)
+@router.post("", status_code=201)
 def create_project(
-    payload: ProjectCreate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    workspace_id = payload.workspace_id or _DEFAULT_WORKSPACE_ID
-    ws = db.get(Workspace, workspace_id)
-    if not ws:
-        workspace_id = _DEFAULT_WORKSPACE_ID
-    require_workspace_access(db, current_user, workspace_id, Role.DEVELOPER)
-
-    if payload.task_type is not None and payload.task_type not in VALID_TASK_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"task_type must be one of {list(VALID_TASK_TYPES)}",
-        )
-
-    try:
-        p = svc_create_project(
-            db,
-            payload.name,
-            payload.description,
-            task_type=payload.task_type,
-            workspace_id=workspace_id,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-    return {
-        "id": p.id,
-        "name": p.name,
-        "description": p.description,
-        "workspace_id": p.workspace_id,
-        "status": p.status,
-        "task_type": p.task_type,
-    }
-
-
-@router.patch("/projects/{project_id}")
-def update_project(
-    payload: ProjectUpdate,
-    project_id: str = Path(...),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    p = require_project_access(db, current_user, project_id, Role.DEVELOPER)
-    if payload.task_type is not None and payload.task_type not in VALID_TASK_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"task_type must be one of {list(VALID_TASK_TYPES)}",
-        )
-    if payload.name is not None:
-        p.name = payload.name
-    if payload.description is not None:
-        p.description = payload.description
-    if payload.task_type is not None:
-        p.task_type = payload.task_type
-    db.add(p)
+    body: NewProject, db: Session = Depends(get_db), user: User = Depends(developer)
+) -> dict[str, Any]:
+    project = Project(
+        name=_check_name(db, body.name),
+        description=body.description.strip(),
+        task=body.task,
+        created_by=user.id,
+    )
+    db.add(project)
+    db.flush()
+    for name in dict.fromkeys(n.strip() for n in body.classes if n.strip()):
+        projects.add_class(db, project, name)
+    audit.record(db, user, "project.create", project.name)
     db.commit()
-    db.refresh(p)
+    return project_out(project, projects.image_counts(db, [project.id])[project.id])
+
+
+@router.get("/{project_id}")
+def read_project(
+    project_id: uuid.UUID, db: Session = Depends(get_db), _: User = Depends(viewer)
+) -> dict[str, Any]:
+    project = get_project(db, project_id)
+    counts = projects.image_counts(db, [project.id])[project.id]
+    rejected = db.scalar(
+        select(func.count()).where(
+            Image.project_id == project.id, Image.review == "rejected", Image.deleted_at.is_(None)
+        )
+    )
+    usage = db.execute(
+        select(Annotation.class_id, func.count())
+        .join(Image, Image.id == Annotation.image_id)
+        .where(Image.project_id == project.id, Image.deleted_at.is_(None))
+        .group_by(Annotation.class_id)
+    ).all()
     return {
-        "id": p.id,
-        "name": p.name,
-        "description": p.description,
-        "task_type": p.task_type,
+        **project_out(project, counts),
+        "rejected": rejected,
+        "class_usage": {str(c): n for c, n in usage},
+        "min_labeled": snapshots.MIN_LABELED,
+        "next": projects.next_step(db, project, counts),
     }
 
 
-@router.post("/projects/wizard", status_code=201)
-def project_wizard(
-    payload: ProjectWizard,
+@router.patch("/{project_id}")
+def change_project(
+    project_id: uuid.UUID,
+    body: ProjectChange,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Multi-step wizard endpoint. See ``ProjectWizard`` for fields.
+    _: User = Depends(developer),
+) -> dict[str, Any]:
+    project = get_project(db, project_id)
+    if body.name is not None:
+        project.name = _check_name(db, body.name, project)
+    if body.description is not None:
+        project.description = body.description.strip()
+    db.commit()
+    return project_out(project, projects.image_counts(db, [project.id])[project.id])
 
-    All four objects (project, dataset, initial version, class map) are
-    created in a single DB transaction. If any step fails the whole thing
-    rolls back, so we never leak a half-built project to the UI.
-    """
-    if payload.task_type not in VALID_TASK_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"task_type must be one of {list(VALID_TASK_TYPES)}",
-        )
 
-    workspace_id = payload.workspace_id or _DEFAULT_WORKSPACE_ID
-    ws = db.get(Workspace, workspace_id)
-    if not ws:
-        workspace_id = _DEFAULT_WORKSPACE_ID
-    require_workspace_access(db, current_user, workspace_id, Role.DEVELOPER)
+@router.delete("/{project_id}", status_code=204)
+def delete_project(
+    project_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(developer)
+) -> None:
+    project = get_project(db, project_id)
+    busy = db.scalar(
+        select(Job.id).where(Job.project_id == project.id, Job.status.in_(ACTIVE_JOB)).limit(1)
+    )
+    if busy:
+        raise HTTPException(409, "Stop this project's running jobs first.")
+    audit.record(db, user, "project.delete", project.name)
+    db.delete(project)
+    db.commit()
+    storage.delete_prefix(f"projects/{project_id}/")
 
-    import json as _json
 
-    from app.models.dataset import ClassMap
-
+@router.post("/{project_id}/classes", status_code=201)
+def add_class(
+    project_id: uuid.UUID,
+    body: ClassBody,
+    db: Session = Depends(get_db),
+    _: User = Depends(developer),
+) -> dict[str, Any]:
+    project = get_project(db, project_id)
     try:
-        project = svc_create_project(
-            db,
-            payload.name,
-            payload.description,
-            task_type=payload.task_type,
-            workspace_id=workspace_id,
-            commit=False,
-        )
-
-        dataset, version = svc_create_dataset(
-            db,
-            project.id,
-            payload.dataset_name or "default",
-            payload.dataset_description,
-            task_type=payload.task_type,
-            commit=False,
-        )
-
-        if payload.classes:
-            cm = ClassMap(
-                project_id=project.id,
-                classes=_json.dumps(_list_class_names(payload.classes)),
-            )
-            db.add(cm)
-            db.flush()
-            dataset.class_map_id = cm.id
-            db.add(dataset)
-            db.flush()
-
-        db.commit()
-        db.refresh(project)
-        db.refresh(dataset)
-        db.refresh(version)
-    except Exception:
-        db.rollback()
-        raise
-
-    return {
-        "project": {
-            "id": project.id,
-            "name": project.name,
-            "task_type": project.task_type,
-        },
-        "dataset": {
-            "id": dataset.id,
-            "name": dataset.name,
-            "task_type": dataset.task_type,
-        },
-        "version": {"id": version.id, "version": version.version},
-        "classes": _list_class_names(payload.classes),
-    }
+        label_class = projects.add_class(db, project, body.name)
+    except projects.NameTaken as exc:
+        raise HTTPException(409, str(exc)) from exc
+    db.commit()
+    return class_out(label_class)
 
 
-@router.get("/projects/{project_id}/datasets")
-def list_project_datasets(
-    project_id: str = Path(...),
+def _get_class(db: Session, project_id: uuid.UUID, class_id: uuid.UUID) -> LabelClass:
+    label_class = get_or_404(db, LabelClass, class_id, "Class")
+    if label_class.project_id != project_id:
+        raise HTTPException(404, "Class not found.")
+    return label_class
+
+
+@router.patch("/{project_id}/classes/{class_id}")
+def change_class(
+    project_id: uuid.UUID,
+    class_id: uuid.UUID,
+    body: ClassChange,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    require_project_access(db, current_user, project_id)
-    datasets = list(db.scalars(select(Dataset).where(Dataset.project_id == project_id)).all())
-    return [
-        {
-            "id": d.id,
-            "name": d.name,
-            "description": d.description,
-            "task_type": d.task_type,
-            "created_at": d.created_at.isoformat() if d.created_at else None,
-        }
-        for d in datasets
-    ]
+    _: User = Depends(developer),
+) -> dict[str, Any]:
+    label_class = _get_class(db, project_id, class_id)
+    if body.name is not None:
+        name = body.name.strip()
+        taken = db.scalar(
+            select(LabelClass.id).where(
+                LabelClass.project_id == project_id,
+                LabelClass.name == name,
+                LabelClass.id != class_id,
+            )
+        )
+        if taken or not name:
+            raise HTTPException(
+                409, f"There is already a class called {name}." if name else "Enter a name."
+            )
+        label_class.name = name
+    if body.color is not None:
+        label_class.color = body.color
+    db.commit()
+    return class_out(label_class)
+
+
+@router.delete("/{project_id}/classes/{class_id}", status_code=204)
+def delete_class(
+    project_id: uuid.UUID,
+    class_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(developer),
+) -> None:
+    """Delete a class and every label that uses it."""
+    label_class = _get_class(db, project_id, class_id)
+    affected = list(
+        db.scalars(
+            select(Image)
+            .join(Annotation, Annotation.image_id == Image.id)
+            .where(Annotation.class_id == class_id)
+            .distinct()
+        )
+    )
+    project = get_project(db, project_id)
+    for image in affected:
+        image.revision += 1  # open editors must reload
+        if project.task == "classify":
+            image.status = "unlabeled"
+    audit.record(db, user, "class.delete", f"{project.name}: {label_class.name}")
+    db.delete(label_class)
+    db.commit()
+
+
+# ------------------------------------------------------------ snapshots
+
+
+def snapshot_out(s: Snapshot) -> dict[str, Any]:
+    return pick(s, "id", "number", "note", "counts", "created_at")
+
+
+@router.get("/{project_id}/snapshots")
+def list_snapshots(
+    project_id: uuid.UUID, db: Session = Depends(get_db), _: User = Depends(viewer)
+) -> list[dict[str, Any]]:
+    query = select(Snapshot).where(Snapshot.project_id == project_id)
+    return [snapshot_out(s) for s in db.scalars(query.order_by(Snapshot.number.desc()))]
+
+
+@router.post("/{project_id}/snapshots", status_code=201)
+def create_snapshot(
+    project_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(developer)
+) -> dict[str, Any]:
+    try:
+        return snapshot_out(snapshots.create(db, get_project(db, project_id), user))
+    except snapshots.NotReady as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@router.delete("/{project_id}/snapshots/{snapshot_id}", status_code=204)
+def delete_snapshot(
+    project_id: uuid.UUID,
+    snapshot_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(developer),
+) -> None:
+    from app.models import Evaluation, Run
+
+    snapshot = get_or_404(db, Snapshot, snapshot_id, "Version")
+    if snapshot.project_id != project_id:
+        raise HTTPException(404, "Version not found.")
+    used = db.scalar(select(Run.id).where(Run.snapshot_id == snapshot.id).limit(1)) or db.scalar(
+        select(Evaluation.id).where(Evaluation.snapshot_id == snapshot.id).limit(1)
+    )
+    if used:
+        raise HTTPException(409, "A training run or score uses this version. Delete those first.")
+    key = snapshot.manifest_key
+    db.delete(snapshot)
+    db.commit()
+    storage.delete_keys([key])
+    images.collect_garbage(db, project_id)
+
+
+# ------------------------------------------------------- import and export
+
+
+@router.post("/{project_id}/import", status_code=202)
+def import_archive(
+    project_id: uuid.UUID,
+    file: UploadFile,
+    db: Session = Depends(get_db),
+    user: User = Depends(developer),
+) -> dict[str, Any]:
+    project = get_project(db, project_id)
+    limit = get_settings().max_archive_gb
+    if (file.size or 0) > limit * 1024**3:
+        raise HTTPException(413, f"The archive is larger than {limit} GB.")
+    key = f"projects/{project.id}/imports/{uuid.uuid4()}.zip"
+    storage.put_file(key, file.file, "application/zip")
+    title = f"Import {file.filename or 'archive'}"[:300]
+    job = jobs.create(db, "import", title, {"key": key}, project_id=project.id, user_id=user.id)
+    db.commit()
+    return job_out(job)
+
+
+@router.post("/{project_id}/export", status_code=202)
+def export_archive(
+    project_id: uuid.UUID,
+    body: ExportBody,
+    db: Session = Depends(get_db),
+    user: User = Depends(developer),
+) -> dict[str, Any]:
+    project = get_project(db, project_id)
+    if body.format not in archives.FORMATS[project.task]:
+        raise HTTPException(422, f"{body.format} is not available for this kind of project.")
+    if body.snapshot_id:
+        snapshot = get_or_404(db, Snapshot, body.snapshot_id, "Version")
+        if snapshot.project_id != project.id:
+            raise HTTPException(404, "Version not found.")
+    payload = {
+        "format": body.format,
+        "snapshot_id": str(body.snapshot_id) if body.snapshot_id else None,
+    }
+    title = f"Export {project.name}"
+    job = jobs.create(db, "export", title, payload, project_id=project.id, user_id=user.id)
+    db.commit()
+    return job_out(job)
+
+
+@router.get("/{project_id}/exports/{job_id}")
+def download_export(
+    project_id: uuid.UUID,
+    job_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    _: User = Depends(developer),
+) -> StreamingResponse:
+    job = get_or_404(db, Job, job_id, "Export")
+    if job.project_id != project_id or job.type != "export" or not job.result:
+        raise HTTPException(404, "Export not found.")
+    name = f"{get_project(db, project_id).name}-{job.result['format']}.zip"
+    return storage.stream(request, job.result["key"], "application/zip", download_as=name)

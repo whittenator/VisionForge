@@ -1,0 +1,27 @@
+# The same conditions are shown to administrators inside VisionForge.
+groups:
+  - name: visionforge
+    rules:
+      - alert: ServerDown
+        expr: up{job="visionforge"} == 0
+        for: 2m
+        annotations: { summary: "VisionForge does not answer." }
+      - alert: WorkerOffline
+        expr: vf_worker_online == 0
+        for: 5m
+        annotations: { summary: "Worker {{ $labels.worker }} is offline." }
+      - alert: JobsFailing
+        expr: vf_jobs_failed_last_hour > 0
+        annotations: { summary: "{{ $value }} jobs failed in the last hour." }
+      - alert: DiskAlmostFull
+        expr: vf_disk_used_ratio > 0.85
+        for: 5m
+        annotations: { summary: "The server's disk is {{ $value | humanizePercentage }} full." }
+      - alert: BackupTooOld
+        expr: time() - (vf_last_backup_timestamp_seconds or vector(0)) > 7 * 86400
+        for: 1h
+        annotations: { summary: "There was no backup in the last week." }
+      - alert: ServerErrors
+        expr: sum(rate(vf_http_requests_total{status=~"5.."}[5m])) > 0.05
+        for: 5m
+        annotations: { summary: "VisionForge is answering with errors." }
