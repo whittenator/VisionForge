@@ -8,7 +8,7 @@ x-logging: &logging
 services:
   web:
     build: { context: ., dockerfile: deploy/web.Dockerfile }
-    image: visionforge-web:${VF_VERSION:-1.0.0}
+    image: visionforge-web:${VF_VERSION:-1.1.0}
     restart: unless-stopped
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?Run ./scripts/setup.sh first}
@@ -30,7 +30,7 @@ services:
 
   api:
     build: { context: backend }
-    image: visionforge-api:${VF_VERSION:-1.0.0}
+    image: visionforge-api:${VF_VERSION:-1.1.0}
     restart: unless-stopped
     environment: &api-env
       ENVIRONMENT: production
@@ -42,7 +42,7 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       SESSION_HOURS: ${SESSION_HOURS:-168}
-      WORKER_IMAGE: ${WORKER_IMAGE:-ghcr.io/whittenator/visionforge-worker:1.0.0}
+      WORKER_IMAGE: ${WORKER_IMAGE:-ghcr.io/whittenator/visionforge-worker:1.1.0}
     networks: [default, data]
     depends_on:
       postgres: { condition: service_healthy }
@@ -61,7 +61,7 @@ services:
     build:
       context: worker
       args: { VARIANT: "${WORKER_VARIANT:-cpu}" }
-    image: visionforge-worker:${VF_VERSION:-1.0.0}-${WORKER_VARIANT:-cpu}
+    image: visionforge-worker:${VF_VERSION:-1.1.0}-${WORKER_VARIANT:-cpu}
     restart: unless-stopped
     environment:
       VF_URL: http://api:8000

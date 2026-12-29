@@ -20,9 +20,9 @@ from sqlalchemy.orm import Session
 from app import storage
 from app.api.common import get_or_404
 from app.db import get_db
-from app.models import Image, Job, Model, Snapshot, Worker, now
+from app.models import Clip, Image, Job, Model, Snapshot, Video, Worker, now
 from app.security import current_worker
-from app.services import jobs, results, rounds, snapshots
+from app.services import jobs, results, rounds, snapshots, videos
 from app.settings import VERSION
 
 log = structlog.get_logger()
@@ -87,7 +87,7 @@ def claim(
 ) -> Any:
     if not worker.enabled:
         return Response(status_code=204)
-    if worker.version.split(".")[0] != VERSION.split(".")[0]:
+    if worker.version.split(".")[:2] != VERSION.split(".")[:2]:
         raise HTTPException(426, f"This worker is out of date. The server runs version {VERSION}.")
     job = jobs.claim(db, list(body.lanes), worker)
     if job is None:
@@ -116,6 +116,7 @@ def _describe(db: Session, job: Job) -> dict[str, Any]:
     if job.type in ("score", "embed") and job.project_id:
         target = uuid.UUID(model_id) if model_id else None
         payload["image_ids"] = [str(i) for i in rounds.to_score(db, job.project_id, target)]
+    videos.describe(db, job, payload)
     return payload
 
 
@@ -157,6 +158,31 @@ def image(
     return storage.stream(request, key, mime)
 
 
+@router.get("/jobs/{job_id}/video/{part}")
+def video_part(
+    part: int, request: Request, db: Session = Depends(get_db), job: Job = Depends(held_job)
+) -> StreamingResponse:
+    """One part of the job's video. Each can be fetched again on its own."""
+    if "video_id" not in job.payload:
+        raise HTTPException(404, "This job has no video.")
+    video = get_or_404(db, Video, uuid.UUID(job.payload["video_id"]), "Video")
+    key = videos.part_key(video, part)
+    db.close()
+    return storage.stream(request, key, "application/octet-stream")
+
+
+@router.get("/jobs/{job_id}/frames/{number}")
+def frame(
+    number: int, request: Request, db: Session = Depends(get_db), job: Job = Depends(held_job)
+) -> StreamingResponse:
+    if "clip_id" not in job.payload:
+        raise HTTPException(404, "This job has no frames.")
+    clip = get_or_404(db, Clip, uuid.UUID(job.payload["clip_id"]), "Section")
+    key = videos.frame_key(clip, number)
+    db.close()
+    return storage.stream(request, key, "image/jpeg")
+
+
 @router.get("/jobs/{job_id}/input")
 def job_input(
     request: Request, db: Session = Depends(get_db), job: Job = Depends(held_job)
@@ -187,7 +213,7 @@ def model_file(
 @router.put("/jobs/{job_id}/files/{name}", status_code=204)
 async def upload(
     job_id: uuid.UUID,
-    name: Literal["model.onnx", "model.pt"],
+    name: str,
     request: Request,
     x_attempt: int = Header(),
     authorization: str = Header(""),
@@ -195,9 +221,12 @@ async def upload(
 ) -> None:
     def key_for_holder() -> str:
         job = held_job(job_id, x_attempt, db, current_worker(authorization, db))
-        if job.type != "train":
-            raise HTTPException(409, "This job does not produce files.")
-        key = results.model_key(job, name)
+        if job.type == "train" and name in results.MODEL_FILES:
+            key: str | None = results.model_key(job, name)
+        else:
+            key = videos.output_key(db, job, name)
+        if key is None:
+            raise HTTPException(409, "This job does not produce this file.")
         db.rollback()  # release the row lock while the file arrives
         return key
 

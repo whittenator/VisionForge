@@ -17,8 +17,8 @@ The command contains a secret for that one worker. If it leaks, use **New instal
 The command pulls `ghcr.io/whittenator/visionforge-worker`, which is published with each release. To use your own build, put it in a registry your workers can reach and set `WORKER_IMAGE` in `.env`, without the ending:
 
 ```bash
-docker build -t registry.example.com/vf-worker:1.0.0-cuda --build-arg VARIANT=cuda worker
-# .env: WORKER_IMAGE=registry.example.com/vf-worker:1.0.0
+docker build -t registry.example.com/vf-worker:1.1.0-cuda --build-arg VARIANT=cuda worker
+# .env: WORKER_IMAGE=registry.example.com/vf-worker:1.1.0
 ```
 
 ## How jobs are shared out

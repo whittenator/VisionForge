@@ -75,7 +75,10 @@ export function Images() {
   if (project.images.total === 0) {
     return (
       <Empty title="No images yet">
-        <p>Add photos from your computer, or a zip file with images you have already labeled.</p>
+        <p>
+          Add photos or videos from your computer, or a zip file with images you have already
+          labeled.
+        </p>
         {editing && (
           <Button look="primary" onClick={addData}>
             <ImagePlus size={16} aria-hidden /> Add images

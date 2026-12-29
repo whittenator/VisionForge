@@ -104,6 +104,7 @@ def build(
                     kind, item.get("geometry") or {}, image.width, image.height
                 ),
                 source=item.get("source", "manual"),
+                track=item.get("track") if image.clip_id else None,
                 position=position,
                 created_by=user.id if user else None,
             )
@@ -133,6 +134,7 @@ def save(
         raise LabelError("Pick a class first.")
     image.annotations = built
     image.revision += 1
+    image.from_tracks = False
     image.status = "labeled" if done else ("in_progress" if built else "unlabeled")
     image.review = None if done else image.review
     if done:

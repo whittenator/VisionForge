@@ -66,7 +66,12 @@ export type Shape =
   | { type: 'point'; geometry: Point }
   | { type: 'tag'; geometry: Record<string, never> };
 
-export type Label = Shape & { class_id: string; source: 'manual' | 'model' | 'import' };
+export type Label = Shape & {
+  class_id: string;
+  source: 'manual' | 'model' | 'import';
+  /** The number of the object in its video section. */
+  track?: number | null;
+};
 export type Item = Shape & { class_id: string; score: number };
 export type NamedItem = Item & { class_name: string };
 
@@ -238,4 +243,79 @@ export interface SystemStatus {
   workers_online: number;
   workers_total: number;
   alerts: string[];
+}
+
+export interface Video {
+  id: string;
+  project_id: string;
+  filename: string;
+  size_bytes: number;
+  part_size: number;
+  parts: number;
+  received: number;
+  info: {
+    fps: number;
+    duration: number;
+    width: number;
+    height: number;
+    /** Seconds between the pictures of the overview. */
+    interval: number;
+    pictures: number;
+  } | null;
+  job: Job | null;
+  created_at: string;
+  sections?: number;
+}
+
+export interface Keyframe {
+  frame: number;
+  /** Nothing here means that the object is gone from this frame on. */
+  box: Box | null;
+  source: 'manual' | 'model';
+}
+
+export interface Track {
+  number: number;
+  class_id: string;
+  keyframes: Keyframe[];
+}
+
+export interface Clip {
+  id: string;
+  project_id: string;
+  video_id: string;
+  start: number;
+  end: number;
+  fps: number;
+  frames: number;
+  revision: number;
+  finished_revision: number | null;
+  job: Job | null;
+}
+
+export interface ClipDetail extends Clip {
+  filename: string;
+  width: number;
+  height: number;
+  tracks: Track[];
+  images: number;
+  can_track: boolean;
+}
+
+export interface VideoRun {
+  id: string;
+  model: string;
+  created_at: string;
+  job: Job;
+  summary: {
+    objects: Record<string, number>;
+    timeline: Record<string, number[]>;
+    duration: number;
+    fps: number;
+  } | null;
+}
+
+export interface VideoDetail extends Video {
+  clips: (Clip & { tracks: number })[];
+  runs: VideoRun[];
 }

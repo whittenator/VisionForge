@@ -1,6 +1,6 @@
 # Third-party software
 
-What VisionForge 1.0.0 ships, and under which licenses. CI checks the Python packages with `scripts/licenses.py` and blocks AGPL and GPL.
+What VisionForge 1.1.0 ships, and under which licenses. CI checks the Python packages with `scripts/licenses.py` and blocks AGPL and GPL.
 
 ## Programs in containers of their own
 
@@ -155,7 +155,7 @@ The NVIDIA image also contains the CUDA libraries, under the [NVIDIA CUDA EULA](
 | PyYAML | 6.0.5 | MIT License |
 | regex | 2026.12.23 | Apache-2.0 AND CNRI-Python |
 | requests | 2.34.2 | Apache Software License |
-| requests-toolbelt | 1.0.0 | Apache Software License |
+| requests-toolbelt | 1.1.0 | Apache Software License |
 | rfdetr | 1.14.0 | Apache Software License |
 | rich | 15.0.0 | MIT License |
 | roboflow | 1.7.5 | Apache Software License |

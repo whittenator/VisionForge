@@ -12,7 +12,7 @@ set -euo pipefail
 : "${VF_URL:?Set VF_URL to the address of your VisionForge server}"
 : "${VF_TOKEN:?Set VF_TOKEN to the token shown when you added the worker}"
 VF_GPU="${VF_GPU:-cuda}"
-VF_IMAGE="${VF_IMAGE:-ghcr.io/whittenator/visionforge-worker:1.0.0}"
+VF_IMAGE="${VF_IMAGE:-ghcr.io/whittenator/visionforge-worker:1.1.0}"
 
 command -v docker >/dev/null || { echo "Docker is not installed. See https://docs.docker.com/engine/install/" >&2; exit 1; }
 docker info >/dev/null 2>&1 || { echo "Docker is not running, or this user may not use it. Try again with sudo." >&2; exit 1; }

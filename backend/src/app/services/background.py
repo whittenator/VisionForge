@@ -13,8 +13,8 @@ from sqlalchemy import delete, select
 
 from app import security, storage
 from app.db import SessionLocal
-from app.models import Job, Project, Snapshot, now
-from app.services import archives, jobs
+from app.models import Clip, Job, Project, Snapshot, now
+from app.services import archives, jobs, videos
 from app.services.archives import ArchiveError
 
 log = structlog.get_logger()
@@ -23,6 +23,7 @@ SWEEP_SECONDS = 15
 RENEW_SECONDS = 20
 KEEP_FILES = timedelta(days=7)
 KEEP_JOBS = timedelta(days=30)
+SHORT_LIVED = ("import", "score", "embed", "evaluate", "video", "clip", "track", "frames")
 
 
 class Cancelled(Exception):
@@ -87,6 +88,12 @@ def _work(job_id: uuid.UUID, lease: _Lease) -> dict[str, Any]:
                 result = archives.import_zip(db, project, file, job.created_by, lease.progress)
             storage.delete_keys([job.payload["key"]])
             return result
+        if job.type == "frames":
+            clip = db.get(Clip, uuid.UUID(job.payload["clip_id"]))
+            if clip is None:
+                raise ArchiveError("The section was deleted.")
+            every, labeled = job.payload["every"], job.payload["labeled"]
+            return videos.use_frames(db, clip, every, labeled, job.created_by, lease.progress)
         snapshot_id = job.payload.get("snapshot_id")
         snapshot = db.get(Snapshot, uuid.UUID(snapshot_id)) if snapshot_id else None
         key = f"projects/{project.id}/exports/{job.id}.zip"
@@ -138,10 +145,10 @@ def housekeeping() -> None:
             if job.type == "predict" and "key" in job.payload:
                 storage.delete_keys([job.payload["key"]])
             db.delete(job)
-        # Finished imports and scoring jobs carry no history worth keeping for long.
+        # Finished imports, scoring and video jobs carry no history worth keeping for long.
         db.execute(
             delete(Job).where(
-                Job.type.in_(("import", "score", "embed", "evaluate")),
+                Job.type.in_(SHORT_LIVED),
                 Job.finished_at < now() - KEEP_JOBS,
             )
         )

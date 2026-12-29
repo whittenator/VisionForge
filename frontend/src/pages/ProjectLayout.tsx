@@ -25,6 +25,7 @@ export function ProjectLayout() {
         const base = `/projects/${project.id}`;
         const tabs: [string, string][] = [
           ['', 'Images'],
+          ['/videos', 'Videos'],
           ['/label', 'Label'],
           ['/train', 'Train'],
           ['/results', 'Results'],

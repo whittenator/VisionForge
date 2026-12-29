@@ -19,9 +19,9 @@ from app.api.common import get_image, get_or_404, get_project, pick
 from app.api.images import usable_items
 from app.api.jobs import job_out
 from app.db import get_db
-from app.models import Evaluation, Job, Model, Project, Snapshot, User
+from app.models import Evaluation, Job, Model, Project, Snapshot, User, VideoRun
 from app.security import annotator, developer, viewer
-from app.services import audit, jobs, results
+from app.services import audit, jobs, results, videos
 from app.settings import get_settings
 
 router = APIRouter(prefix="/api", tags=["models"])
@@ -109,6 +109,8 @@ def delete_model(
     if jobs.is_busy_with_model(db, model):
         raise HTTPException(409, "A running job uses this model. Stop it first.")
     keys = [model.onnx_key, model.weights_key]
+    for run in db.scalars(select(VideoRun).where(VideoRun.model_id == model.id)):
+        keys += [videos.run_key(run, name) for name in videos.RUN_FILES]
     audit.record(db, user, "model.delete", model.name)
     db.delete(model)
     db.commit()

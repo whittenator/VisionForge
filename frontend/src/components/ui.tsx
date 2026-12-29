@@ -40,6 +40,33 @@ export function Button({
   );
 }
 
+/** A button that shows only a picture. */
+export function Icon({
+  label,
+  on,
+  children,
+  ...rest
+}: {
+  label: string;
+  on?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={on}
+      className={`rounded-md p-2 disabled:opacity-40 ${on ? 'bg-accent text-page' : 'text-soft hover:bg-raised hover:text-ink'}`}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function LinkButton({
   to,
   look = 'plain',

@@ -8,7 +8,7 @@ from urllib.parse import quote
 from pydantic import model_validator
 from pydantic_settings import BaseSettings
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 MIN_SECRET_LENGTH = 16
 WEAK_MARKERS = ("change-me", "changeme", "example", "password", "secret")
 
@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     invite_hours: int = 72
     max_image_mb: int = 50
     max_archive_gb: int = 20
+    max_video_gb: int = 100
 
     @property
     def database_url(self) -> str:

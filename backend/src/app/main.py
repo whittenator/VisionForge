@@ -25,6 +25,7 @@ from app.api import (
     system,
     training,
     users,
+    videos,
     worker_api,
     workers,
 )
@@ -67,7 +68,7 @@ app = FastAPI(
 )
 
 for module in (
-    auth, users, projects, images, training, models, rounds, jobs, workers, worker_api, system,
+    auth, users, projects, images, videos, training, models, rounds, jobs, workers, worker_api, system,
 ):  # fmt: skip
     app.include_router(module.router)
 

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get } from './api';
-import type { Job, Model, ProjectDetail, Round, Run, Worker } from './types';
+import type { Job, Model, ProjectDetail, Round, Run, Video, VideoDetail, Worker } from './types';
 
 export const isActive = (job?: Job | null) => job?.status === 'queued' || job?.status === 'running';
 
@@ -37,6 +37,24 @@ export const useWorkers = () =>
     queryKey: ['workers'],
     queryFn: () => get<Worker[]>('/workers'),
     refetchInterval: 5000,
+  });
+
+export const useVideos = (projectId: string) =>
+  useQuery({
+    queryKey: ['project', projectId, 'videos'],
+    queryFn: () => get<Video[]>(`/projects/${projectId}/videos`),
+    refetchInterval: (q) => (q.state.data?.some((v) => isActive(v.job)) ? 2000 : 30_000),
+  });
+
+export const useVideo = (projectId: string, id: string) =>
+  useQuery({
+    queryKey: ['project', projectId, 'videos', id],
+    queryFn: () => get<VideoDetail>(`/videos/${id}`),
+    refetchInterval: (q) => {
+      const v = q.state.data;
+      const jobs = v ? [v.job, ...[...v.clips, ...v.runs].map((x) => x.job)] : [];
+      return jobs.some(isActive) ? 1500 : 30_000;
+    },
   });
 
 /** Follow a job until it ends. */

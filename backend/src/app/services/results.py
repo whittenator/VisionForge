@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app import storage
 from app.models import Evaluation, Image, Job, Model, Prediction, Project, Round, Snapshot, now
-from app.services import jobs, rounds, snapshots
+from app.services import jobs, rounds, snapshots, videos
 
 MODEL_FILES = ("model.onnx", "model.pt")
 
@@ -125,6 +125,11 @@ def apply(db: Session, job: Job, result: dict[str, Any]) -> dict[str, Any]:
         return _finish_round(db, job)
     if job.type == "predict":
         return {"items": result["items"], "width": result["width"], "height": result["height"]}
+    if job.type in ("video", "clip", "track", "video_run"):
+        try:
+            return videos.apply(db, job, result)
+        except videos.VideoError as exc:
+            raise BadResult(str(exc)) from exc
     raise BadResult(f"Unexpected job type {job.type}.")
 
 

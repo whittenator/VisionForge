@@ -9,12 +9,24 @@ import pytest
 from fastapi.routing import APIRoute
 from tests.conftest import PASSWORD, Client, make_project
 
-from app.api import auth, images, jobs, models, projects, rounds, system, training, users, workers
+from app.api import (
+    auth,
+    images,
+    jobs,
+    models,
+    projects,
+    rounds,
+    system,
+    training,
+    users,
+    videos,
+    workers,
+)
 from app.models import ROLES
 from app.security import COOKIE, Needs, current_worker
 from app.settings import Settings
 
-MODULES = (auth, users, projects, images, training, models, rounds, jobs, workers, system)
+MODULES = (auth, users, projects, images, videos, training, models, rounds, jobs, workers, system)
 PUBLIC = {
     ("POST", "/api/auth/login"),
     ("POST", "/api/auth/logout"),
@@ -51,7 +63,9 @@ def test_roles_are_enforced_on_every_route(people: dict[str, Client], anonymous:
     for method, path, role in ROUTES:
         if role is None:
             continue
-        url = re.sub(r"\{\w+\}", str(uuid.uuid4()), path.replace("{kind}", "onnx"))
+        url = re.sub(
+            r"\{\w+\}", str(uuid.uuid4()), path.replace("{kind}", "onnx").replace("{number}", "0")
+        )
         if anonymous.request(method, url).status_code != 401:
             wrong.append(("anonymous", method, path))
         for name in ROLES:
@@ -69,6 +83,7 @@ def test_worker_routes_need_a_worker_token(people: dict[str, Client]) -> None:
     for route in worker_api.router.routes:
         assert isinstance(route, APIRoute)
         url = route.path.replace("{kind}", "onnx").replace("{name}", "model.pt")
+        url = url.replace("{part}", "0").replace("{number}", "0")
         url = re.sub(r"\{\w+\}", str(uuid.uuid4()), url)
         for method in route.methods:
             response = people["admin"].request(method, url, headers={"X-Attempt": "1"})

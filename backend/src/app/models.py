@@ -143,6 +143,7 @@ class Image(Base):
     __tablename__ = "images"
     __table_args__ = (
         UniqueConstraint("project_id", "sha256"),
+        UniqueConstraint("clip_id", "frame"),
         Index("ix_images_listing", "project_id", "status", "created_at"),
     )
     id: Mapped[uuid.UUID] = _id()
@@ -165,6 +166,11 @@ class Image(Base):
     labeled_by: Mapped[uuid.UUID | None] = _user()
     labeled_at: Mapped[datetime | None] = _time()
     created_at: Mapped[datetime] = _created()
+    # Set for a frame of a video section: which section, and which of its frames.
+    clip_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("clips.id", ondelete=SET_NULL))
+    frame: Mapped[int | None] = mapped_column(Integer)
+    # The labels come from the section's tracks and nobody has changed them here since.
+    from_tracks: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # Hidden from the project, but kept because a snapshot still needs the file.
     deleted_at: Mapped[datetime | None] = _time()
     annotations: Mapped[list[Annotation]] = relationship(
@@ -186,8 +192,81 @@ class Annotation(Base):
     type: Mapped[str] = mapped_column(String(16))  # box | polygon | point | tag
     geometry: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     source: Mapped[str] = mapped_column(String(16), default="manual")  # manual | model | import
+    # The number of the object in its video section, if it was tracked.
+    track: Mapped[int | None] = mapped_column(Integer)
     position: Mapped[int] = mapped_column(Integer, default=0)
     created_by: Mapped[uuid.UUID | None] = _user()
+    created_at: Mapped[datetime] = _created()
+
+
+class Video(Base):
+    """An uploaded recording, stored in parts. Only workers read inside it."""
+
+    __tablename__ = "videos"
+    id: Mapped[uuid.UUID] = _id()
+    project_id: Mapped[uuid.UUID] = _project()
+    filename: Mapped[str] = mapped_column(String(500))
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    parts: Mapped[int] = mapped_column(Integer)
+    received: Mapped[int] = mapped_column(Integer, default=0)  # parts that have arrived
+    # Set once a worker has looked at it: fps, duration, width, height, overview.
+    info: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("jobs.id", ondelete=SET_NULL))
+    created_by: Mapped[uuid.UUID | None] = _user()
+    created_at: Mapped[datetime] = _created()
+
+
+class Clip(Base):
+    """A section of a video, cut into still frames. Called "section" in the app."""
+
+    __tablename__ = "clips"
+    id: Mapped[uuid.UUID] = _id()
+    project_id: Mapped[uuid.UUID] = _project()
+    video_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("videos.id", ondelete=CASCADE), index=True
+    )
+    start: Mapped[float] = mapped_column(Float)  # seconds into the video
+    end: Mapped[float] = mapped_column(Float)
+    fps: Mapped[float] = mapped_column(Float)
+    frames: Mapped[int] = mapped_column(Integer, default=0)  # 0 until they are cut
+    revision: Mapped[int] = mapped_column(Integer, default=0)
+    finished_revision: Mapped[int | None] = mapped_column(Integer)
+    job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("jobs.id", ondelete=SET_NULL))
+    created_by: Mapped[uuid.UUID | None] = _user()
+    created_at: Mapped[datetime] = _created()
+    tracks: Mapped[list[Track]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="Track.number"
+    )
+
+
+class Track(Base):
+    """One object followed through a section. See services/tracks.py for how to read it."""
+
+    __tablename__ = "tracks"
+    __table_args__ = (UniqueConstraint("clip_id", "number", deferrable=True, initially="DEFERRED"),)
+    id: Mapped[uuid.UUID] = _id()
+    clip_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("clips.id", ondelete=CASCADE))
+    class_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("classes.id", ondelete=CASCADE), index=True
+    )
+    number: Mapped[int] = mapped_column(Integer)
+    keyframes: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+
+
+class VideoRun(Base):
+    """A model run over a video. The files are stored next to the video."""
+
+    __tablename__ = "video_runs"
+    id: Mapped[uuid.UUID] = _id()
+    project_id: Mapped[uuid.UUID] = _project()
+    video_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("videos.id", ondelete=CASCADE), index=True
+    )
+    model_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("models.id", ondelete=CASCADE), index=True
+    )
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("jobs.id", ondelete=CASCADE), unique=True)
+    summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _created()
 
 

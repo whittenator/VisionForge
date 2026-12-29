@@ -22,8 +22,13 @@ LANES = {
     "score": "light",
     "embed": "light",
     "predict": "light",
+    "video": "light",
+    "clip": "light",
+    "track": "light",
+    "video_run": "heavy",
     "import": "server",
     "export": "server",
+    "frames": "server",
 }
 PRIORITY = {"predict": 10}
 
