@@ -138,6 +138,14 @@ def test_unreadable_videos_get_a_clear_message(data: Path, content: bytes) -> No
         video.look_through(context(Server(data / "bad"), data))
 
 
+def test_playlists_cannot_open_other_files(data: Path) -> None:
+    write_video(data / "secret.mp4", 2)
+    (data / "list").write_text("ffconcat version 1.0\nfile secret.mp4\n")
+    with pytest.raises(JobError, match="cannot be read"):
+        video.open_video(data / "list")
+    video.open_video(data / "secret.mp4").release()
+
+
 # ---------------------------------------------------------------- tracking
 
 

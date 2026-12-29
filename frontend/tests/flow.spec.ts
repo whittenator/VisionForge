@@ -110,10 +110,11 @@ async function video(page: Page, projectId: string) {
   await expect(page.getByText('This makes 20 frames.')).toBeVisible();
   await check(page, 'video');
   await page.getByRole('button', { name: 'Cut this section' }).click();
-  await page.getByRole('link', { name: 'Open section 0:00 to 0:04' }).click({ timeout: 90_000 });
+  await page.getByRole('link', { name: 'Track objects, 0:00 to 0:04' }).click({ timeout: 90_000 });
 
   // Draw a box, go on, move it. The square moves 40 pixels a second, 8 per frame.
   await expect(page.getByText('Frame 1 of 20')).toBeVisible();
+  await page.keyboard.press('1'); // it remembers the class that was used last
   await drag(page, [20, 80], [100, 160]);
   await expect(page.getByRole('heading', { name: 'square 1' })).toBeVisible();
   await page.keyboard.press('Shift+ArrowRight');
@@ -146,7 +147,7 @@ async function video(page: Page, projectId: string) {
   await page.getByLabel('How many').selectOption('2');
   await page.getByRole('button', { name: 'Add 10 labeled images' }).click();
   await page.getByRole('link', { name: 'Go to images' }).click({ timeout: 60_000 });
-  await page.getByLabel('Search').fill('gate');
+  await page.getByLabel('File name').fill('gate');
   const images = await (
     await page.request.get(`/api/projects/${projectId}/images?search=gate`)
   ).json();
@@ -162,6 +163,7 @@ async function video(page: Page, projectId: string) {
   await expect
     .poll(() => player.evaluate((v: HTMLVideoElement) => v.readyState > 0 && v.videoWidth))
     .toBe(320);
+  await player.scrollIntoViewIfNeeded();
   await check(page, 'video-result');
 }
 

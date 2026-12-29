@@ -2,15 +2,7 @@ import { ArrowLeft, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { JobProgress, JobStatus } from '../components/JobStatus';
-import {
-  Badge,
-  Button,
-  Confirm,
-  DownloadLink,
-  Field,
-  Loaded,
-  Problem,
-} from '../components/ui';
+import { Badge, Button, Confirm, DownloadLink, Field, Loaded, Problem } from '../components/ui';
 import { del, post } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { ago, clock, fromClock, plural } from '../lib/format';
@@ -116,7 +108,7 @@ function Pick({
         <img
           src={url(picture)}
           alt={`The video at ${clock(at)}`}
-          className="mx-auto max-h-[45vh] w-full rounded bg-page object-contain"
+          className="mx-auto h-[36vh] w-full rounded bg-page object-contain"
         />
         {editing && (
           <form
@@ -145,7 +137,9 @@ function Pick({
                     )}
                   </Field>
                 </div>
-                <Button onClick={() => set(clock(at))}>{name} here</Button>
+                <Button className="whitespace-nowrap" onClick={() => set(clock(at))}>
+                  {name} here
+                </Button>
               </div>
             ))}
             <Field
@@ -264,7 +258,7 @@ function Sections({ video }: { video: VideoDetail }) {
               <Link
                 className="link text-sm"
                 to={`/projects/${project.id}/videos/sections/${c.id}`}
-                aria-label={`Open section ${name(c)}`}
+                aria-label={`${project.task === 'detect' ? 'Track objects' : 'Open'}, ${name(c)}`}
               >
                 {project.task === 'detect' ? 'Track objects' : 'Open'}
               </Link>

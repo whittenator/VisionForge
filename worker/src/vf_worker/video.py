@@ -27,6 +27,11 @@ OVERVIEW_WIDTH = 320
 RESULT_WIDTH = 1280
 TIMELINE_STEPS = 120
 UPLOADS = 4
+# FFmpeg also reads playlists, which are lists of other files to open. Uploads must not do that.
+CONTAINERS = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,mpeg,mpegvideo,asf,flv"
+os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = (
+    f"protocol_whitelist;file|format_whitelist;{CONTAINERS}"
+)
 COLORS = [(36, 191, 251), (250, 165, 96), (128, 222, 74), (113, 113, 248), (249, 121, 232)]  # BGR
 
 
