@@ -7,7 +7,7 @@ Video.
 - Upload recordings of several hours. Interrupted uploads continue where they stopped
 - An overview of the whole recording, to pick the sections worth labeling
 - Track objects by labeling a few frames, or automatically with your own model; split, join and end tracks
-- Use the frames as training images. Frames of one section are never spread over training and scoring
+- Use the frames as training images. Frames of one section are not spread over training and scoring, unless it is the only section
 - Run a model on a whole video: a video with the objects marked, counts, a timeline and a table
 - Track numbers in COCO exports
 
