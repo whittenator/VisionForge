@@ -6,8 +6,10 @@ import json
 import math
 import os
 import re
+import shutil
 from pathlib import Path
 from typing import Any
+from zipfile import is_zipfile
 
 import torch
 
@@ -60,10 +62,11 @@ def write_dataset(folder: Path, data: dict[str, Any], splits: dict[str, list[Any
 
 
 def last_checkpoint(folder: Path) -> Path | None:
+    """The newest complete checkpoint. A crash while saving leaves half a file behind."""
     found = [
         (int(m.group(1)), p)
         for p in folder.glob("checkpoint_*.ckpt")
-        if (m := re.fullmatch(r"checkpoint_(\d+)\.ckpt", p.name))
+        if (m := re.fullmatch(r"checkpoint_(\d+)\.ckpt", p.name)) and is_zipfile(p)
     ]
     return max(found)[1] if found else None
 
@@ -117,6 +120,9 @@ def train(
 
     dataset, output = ctx.folder / "dataset", ctx.folder / "output"
     write_dataset(dataset, data, splits)
+    if not all(is_zipfile(p) for p in output.glob("checkpoint_best*.pth")):
+        print("The best model so far was damaged by a crash. Starting over.")
+        shutil.rmtree(output)
     output.mkdir(exist_ok=True)
     device = "cuda" if ctx.gpu else "cpu"
     start, _ = starting_weights(ctx, recipe)
