@@ -1,6 +1,6 @@
 # VisionForge 1.1: video
 
-**Date:** 2026-12-29 · **Status:** in progress. Continues phase 8 of `specs/005-v1-release/tasks.md`.
+**Date:** 2026-12-29 · **Status:** done. Continues phase 8 of `specs/005-v1-release/tasks.md`.
 
 ## Decided by the owner
 - Label objects in video to train better models, **and** run a trained model on a video.

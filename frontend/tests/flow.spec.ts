@@ -282,7 +282,7 @@ test('from an empty project to an improved model', async ({ page }) => {
   await page.getByRole('button', { name: 'Close' }).click();
 
   await video(page, projectId);
-  await page.getByRole('link', { name: 'Results' }).click();
+  await page.getByRole('link', { name: 'Results', exact: true }).click();
 
   // Let it choose what to label next.
   await page.getByRole('button', { name: 'Choose images' }).click();
