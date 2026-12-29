@@ -25,6 +25,7 @@ docker build -t registry.example.com/vf-worker:1.1.0-cuda --build-arg VARIANT=cu
 
 - Each worker does one training job at a time, and small jobs such as predictions next to it.
 - Jobs go to the first free worker, unless you choose one under **More options** when training.
+- A worker that handles a video keeps a copy of it for a while, so give it enough free disk for your largest one.
 - **Switch off** lets a worker finish what it is doing and then gives it nothing new.
 
 ## When something goes wrong

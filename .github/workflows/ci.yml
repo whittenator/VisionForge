@@ -85,7 +85,7 @@ jobs:
         run: docker compose up -d --wait --wait-timeout 180
       - name: Train every kind of model
         run: |
-          pip install httpx pillow
+          pip install httpx pillow opencv-python-headless
           ./scripts/test-stack.sh
       - name: Web app in a real browser
         working-directory: frontend

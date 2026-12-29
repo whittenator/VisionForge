@@ -144,6 +144,15 @@ def test_too_large_a_video_is_refused_at_once(dev: Client, project: Any) -> None
     assert dev.post(f"/api/projects/{project['id']}/videos", json=body).status_code == 413
 
 
+def test_a_full_disk_is_noticed_before_the_upload(
+    dev: Client, project: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.api.videos.KEEP_FREE", 1 << 60)
+    body = {"filename": "a.mp4", "size": 1000}
+    response = dev.post(f"/api/projects/{project['id']}/videos", json=body)
+    assert response.status_code == 507 and "disk space" in response.json()["detail"]
+
+
 # ---------------------------------------------------------------- sections
 
 
@@ -240,6 +249,20 @@ def test_tracking_needs_a_model(dev: Client, clip: Any) -> None:
 # ---------------------------------------------------------------- frames become images
 
 
+def test_deleting_a_class_deletes_its_tracks(dev: Client, clip: Any, project: Any) -> None:
+    cat, dog = (c["id"] for c in project["classes"])
+    save_tracks(
+        dev,
+        clip,
+        {"number": 1, "class_id": cat, "keyframes": [key(0, box(0))]},
+        {"number": 2, "class_id": dog, "keyframes": [key(0, box(0))]},
+    )
+    dev.ok("DELETE", f"/api/projects/{project['id']}/classes/{cat}")
+    after = dev.ok("GET", f"/api/clips/{clip['id']}")
+    assert [t["number"] for t in after["tracks"]] == [2]
+    assert after["revision"] == 2, "an open editor must notice"
+
+
 def _images(dev: Client, project: Any) -> list[Any]:
     rows = dev.ok("GET", f"/api/projects/{project['id']}/images?page_size=200")["items"]
     return [dev.ok("GET", f"/api/images/{r['id']}") for r in rows]
@@ -290,7 +313,10 @@ def test_a_section_stays_in_one_part_of_the_data(
 ) -> None:
     video = add_video(dev, worker, project)
     for n in range(4):
-        use(dev, add_clip(dev, worker, video, start=10 * n), every=1)
+        clip = add_clip(dev, worker, video, start=10 * n)
+        use(dev, clip, every=1)
+        if n == 0:  # its images still belong together
+            dev.ok("DELETE", f"/api/clips/{clip['id']}")
     for image in add_images(dev, project, 10):
         label(dev, project, image)
     items = _splits(project["id"], dev)

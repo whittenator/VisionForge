@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import tempfile
 import uuid
 from typing import Any, Literal
 
@@ -23,6 +25,7 @@ from app.services import audit, jobs, labels, tracks, videos
 from app.settings import get_settings
 
 router = APIRouter(prefix="/api", tags=["videos"])
+KEEP_FREE = 5 * 1024**3  # what the server itself needs to go on working
 
 
 class NewVideo(BaseModel):
@@ -125,6 +128,10 @@ def start_video(
     limit = get_settings().max_video_gb
     if body.size > limit * 1024**3:
         raise HTTPException(413, f"Videos can be at most {limit} GB.")
+    if body.size > shutil.disk_usage(tempfile.gettempdir()).free - KEEP_FREE:
+        raise HTTPException(
+            507, "There is not enough free disk space on the server for this video."
+        )
     project = get_project(db, project_id)
     return video_out(db, videos.start_upload(db, project, body.filename, body.size, user))
 
@@ -137,6 +144,7 @@ async def upload_part(
     db: Session = Depends(get_db),
     user: User = Depends(developer),
 ) -> dict[str, Any]:
+    db.close()  # do not hold a connection while a slow upload arrives
     data = bytearray()
     async for chunk in request.stream():
         data += chunk

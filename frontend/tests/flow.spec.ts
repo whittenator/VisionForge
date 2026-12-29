@@ -64,6 +64,107 @@ async function drag(page: Page, from: [number, number], to: [number, number]) {
   await page.mouse.up();
 }
 
+/** Records a red square that moves to the right. Such a file does not even say how long it is. */
+async function recording(page: Page) {
+  const data = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 240;
+    const c = canvas.getContext('2d')!;
+    const recorder = new MediaRecorder(canvas.captureStream(20), { mimeType: 'video/webm' });
+    const pieces: Blob[] = [];
+    recorder.ondataavailable = (e) => pieces.push(e.data);
+    const start = performance.now();
+    const timer = setInterval(() => {
+      c.fillStyle = 'hsl(37 30% 75%)';
+      c.fillRect(0, 0, 320, 240);
+      c.fillStyle = '#c81e1e';
+      c.fillRect(20 + ((performance.now() - start) / 1000) * 40, 80, 80, 80);
+    }, 40);
+    recorder.start();
+    await new Promise((r) => setTimeout(r, 5000));
+    const stopped = new Promise((r) => (recorder.onstop = r));
+    recorder.stop();
+    await stopped;
+    clearInterval(timer);
+    const bytes = new Uint8Array(await new Blob(pieces).arrayBuffer());
+    return btoa(bytes.reduce((s, b) => s + String.fromCharCode(b), ''));
+  });
+  return { name: 'gate.webm', mimeType: 'video/webm', buffer: Buffer.from(data, 'base64') };
+}
+
+/** Add a video, track an object in it, use the frames, and run the model on it. */
+async function video(page: Page, projectId: string) {
+  await page.getByRole('link', { name: 'Videos' }).click();
+  await expect(page.getByText('No videos yet')).toBeVisible();
+  await check(page, 'videos-empty');
+  await page.getByLabel('Choose videos').setInputFiles(await recording(page));
+  const card = page.getByRole('link', { name: /gate\.webm/ });
+  await expect(card).toBeVisible({ timeout: 90_000 });
+  await check(page, 'videos');
+  await card.click();
+  await expect(page.getByRole('heading', { name: 'Find the part you need' })).toBeVisible();
+  await page.getByLabel('End', { exact: true }).fill('nonsense');
+  await expect(page.getByText('Write times like 1:30')).toBeVisible();
+  await page.getByLabel('End', { exact: true }).fill('0:04');
+  await expect(page.getByText('This makes 20 frames.')).toBeVisible();
+  await check(page, 'video');
+  await page.getByRole('button', { name: 'Cut this section' }).click();
+  await page.getByRole('link', { name: 'Open section 0:00 to 0:04' }).click({ timeout: 90_000 });
+
+  // Draw a box, go on, move it. The square moves 40 pixels a second, 8 per frame.
+  await expect(page.getByText('Frame 1 of 20')).toBeVisible();
+  await drag(page, [20, 80], [100, 160]);
+  await expect(page.getByRole('heading', { name: 'square 1' })).toBeVisible();
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(page.getByText('Frame 11 of 20')).toBeVisible();
+  await expect(page.getByText('The box is filled in.')).toBeVisible();
+  await drag(page, [60, 120], [140, 120]);
+  await expect(page.getByText('The box was set in this frame.')).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByText('Frame 10 of 20')).toBeVisible();
+  await check(page, 'track');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  const clipId = page.url().split('/').at(-1)!;
+  const saved = await (await page.request.get(`/api/clips/${clipId}`)).json();
+  expect(saved.tracks).toHaveLength(1);
+  const [first, second] = saved.tracks[0].keyframes;
+  expect([first.frame, second.frame]).toEqual([0, 10]);
+  expect(Math.abs(second.box.x - first.box.x - 80)).toBeLessThan(3);
+
+  // Playing goes to the end by itself.
+  await page.getByRole('button', { name: 'Play (P)' }).click();
+  await expect(page.getByText('Frame 20 of 20')).toBeVisible();
+
+  // The model does it too, and does not add the same object again.
+  await page.getByRole('button', { name: 'Track with your model' }).click();
+  await expect(page.getByText(/^The model (followed|found nothing)/)).toBeVisible({
+    timeout: 90_000,
+  });
+  await check(page, 'track-automatic');
+
+  await page.getByLabel('How many').selectOption('2');
+  await page.getByRole('button', { name: 'Add 10 labeled images' }).click();
+  await page.getByRole('link', { name: 'Go to images' }).click({ timeout: 60_000 });
+  await page.getByLabel('Search').fill('gate');
+  const images = await (
+    await page.request.get(`/api/projects/${projectId}/images?search=gate`)
+  ).json();
+  expect(images.total).toBe(10);
+
+  await page.getByRole('link', { name: 'Videos' }).click();
+  await page.getByRole('link', { name: /gate\.webm/ }).click();
+  await expect(page.getByText('Frames in use')).toBeVisible();
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  const player = page.locator('video');
+  await expect(player).toBeVisible({ timeout: 90_000 });
+  // The browser can really play it.
+  await expect
+    .poll(() => player.evaluate((v: HTMLVideoElement) => v.readyState > 0 && v.videoWidth))
+    .toBe(320);
+  await check(page, 'video-result');
+}
+
 test('from an empty project to an improved model', async ({ page }) => {
   await signIn(page);
   const name = `Squares ${Date.now()}`;
@@ -177,6 +278,9 @@ test('from an empty project to an improved model', async ({ page }) => {
   });
   await check(page, 'try');
   await page.getByRole('button', { name: 'Close' }).click();
+
+  await video(page, projectId);
+  await page.getByRole('link', { name: 'Results' }).click();
 
   // Let it choose what to label next.
   await page.getByRole('button', { name: 'Choose images' }).click();

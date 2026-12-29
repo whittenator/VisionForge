@@ -92,13 +92,9 @@ def upgrade() -> None:
         "images", sa.Column("from_tracks", sa.Boolean(), server_default="false", nullable=False)
     )
     op.create_unique_constraint("images_clip_id_frame_key", "images", ["clip_id", "frame"])
-    op.create_foreign_key(
-        "images_clip_id_fkey", "images", "clips", ["clip_id"], ["id"], ondelete="SET NULL"
-    )
 
 
 def downgrade() -> None:
-    op.drop_constraint("images_clip_id_fkey", "images", type_="foreignkey")
     op.drop_constraint("images_clip_id_frame_key", "images", type_="unique")
     op.drop_column("images", "from_tracks")
     op.drop_column("images", "frame")

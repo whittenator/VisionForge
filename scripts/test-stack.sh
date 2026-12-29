@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests the running installation: training, a second worker, a crash, backup and restore.
+# Tests the running installation: training, video, a second worker, a crash, backup and restore.
 # It restores a backup over the installation, so never run it on one that is in use.
 #
 #   ./scripts/test-stack.sh [detect segment classify]
@@ -17,6 +17,7 @@ export SSL_CERT_FILE="$work/ca.pem"
 run() { python e2e/"$1".py "$url" "$email" "$password" "${@:2}"; }
 
 run stack "$@"
+run video
 run recovery "$work"
 
 run restore make

@@ -166,8 +166,9 @@ class Image(Base):
     labeled_by: Mapped[uuid.UUID | None] = _user()
     labeled_at: Mapped[datetime | None] = _time()
     created_at: Mapped[datetime] = _created()
-    # Set for a frame of a video section: which section, and which of its frames.
-    clip_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("clips.id", ondelete=SET_NULL))
+    # Set for a frame of a video section: which section, and which of its frames. Not a foreign
+    # key: these images must stay together in training even after the section is deleted.
+    clip_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     frame: Mapped[int | None] = mapped_column(Integer)
     # The labels come from the section's tracks and nobody has changed them here since.
     from_tracks: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")

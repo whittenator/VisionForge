@@ -2,12 +2,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Film, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { JobStatus } from '../components/JobStatus';
+import { JobProgress } from '../components/JobStatus';
 import { Button, Confirm, Empty, Loaded, Problem, Progress } from '../components/ui';
 import { del } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { ago, bytes, clock, percent, plural } from '../lib/format';
-import { isActive, useChange, useVideos } from '../lib/queries';
+import { useChange, useVideos } from '../lib/queries';
 import type { Video } from '../lib/types';
 import { dismiss, sendVideo, useUploads } from '../lib/uploads';
 import { useShared } from './ProjectLayout';
@@ -147,18 +147,12 @@ function Card({ video: v, sending, link }: { video: Video; sending: boolean; lin
     return (
       <>
         {name}
-        {v.job && isActive(v.job) && (
-          <Progress value={v.job.progress} label={`${v.filename} looked through`} />
-        )}
-        <p className="text-sm text-soft">
-          {v.job && isActive(v.job)
-            ? v.job.message || 'Waiting for a worker to look through it'
-            : v.job?.error || 'This video could not be read.'}
-        </p>
-        {v.job && !isActive(v.job) && (
-          <div>
-            <JobStatus job={v.job} />
-          </div>
+        {v.job && (
+          <JobProgress
+            job={v.job}
+            what={`${v.filename} looked through`}
+            refresh={[['project', v.project_id, 'videos']]}
+          />
         )}
       </>
     );

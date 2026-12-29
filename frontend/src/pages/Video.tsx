@@ -1,7 +1,7 @@
 import { ArrowLeft, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { JobStatus } from '../components/JobStatus';
+import { JobProgress, JobStatus } from '../components/JobStatus';
 import {
   Badge,
   Button,
@@ -10,13 +10,12 @@ import {
   Field,
   Loaded,
   Problem,
-  Progress,
 } from '../components/ui';
 import { del, post } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { ago, clock, fromClock, plural } from '../lib/format';
-import { isActive, useChange, useModels, useVideo } from '../lib/queries';
-import type { Clip, Job, VideoDetail, VideoRun } from '../lib/types';
+import { useChange, useModels, useVideo } from '../lib/queries';
+import type { Clip, VideoDetail, VideoRun } from '../lib/types';
 import { useShared } from './ProjectLayout';
 
 const MAX_FRAMES = 3000;
@@ -51,9 +50,13 @@ export function VideoPage() {
                 {project.task !== 'classify' && <Runs video={v} />}
               </>
             ) : (
-              <p className="text-soft">
-                {v.job?.error || v.job?.message || 'This video is not ready yet.'}
-              </p>
+              v.job && (
+                <JobProgress
+                  job={v.job}
+                  what={`${v.filename} looked through`}
+                  refresh={[['project', project.id, 'videos']]}
+                />
+              )
             )}
           </>
         )}
@@ -217,16 +220,6 @@ function Pick({
   );
 }
 
-function Waiting({ job, what }: { job: Job; what: string }) {
-  if (!isActive(job)) return <Problem error={job.error ? new Error(job.error) : null} />;
-  return (
-    <div className="space-y-1.5">
-      <Progress value={job.progress} label={what} />
-      <p className="text-sm text-soft">{job.message || 'Waiting for a worker'}</p>
-    </div>
-  );
-}
-
 function Sections({ video }: { video: VideoDetail }) {
   const { can } = useAuth();
   const { project } = useShared();
@@ -252,7 +245,13 @@ function Sections({ video }: { video: VideoDetail }) {
                   {project.task === 'detect' && `, ${plural(c.tracks, 'tracked object')}`}
                 </p>
               ) : (
-                c.job && <Waiting job={c.job} what={`Section ${name(c)} cut`} />
+                c.job && (
+                  <JobProgress
+                    job={c.job}
+                    what={`Section ${name(c)} cut`}
+                    refresh={[['project', project.id, 'videos']]}
+                  />
+                )
               )}
             </div>
             {c.finished_revision !== null &&
@@ -394,7 +393,9 @@ function Result({ run, projectId }: { run: VideoRun; projectId: string }) {
           </button>
         )}
       </div>
-      {!summary && <Waiting job={run.job} what={`${run.model} on this video`} />}
+      {!summary && (
+        <JobProgress job={run.job} what={`${run.model} on this video`} refresh={refresh} />
+      )}
       {summary && (
         <div className="grid gap-5 lg:grid-cols-2">
           {/* eslint-disable-next-line jsx-a11y/media-has-caption -- it has no sound */}

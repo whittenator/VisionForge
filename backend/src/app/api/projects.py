@@ -8,7 +8,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
@@ -19,11 +19,13 @@ from app.db import get_db
 from app.models import (
     ACTIVE_JOB,
     Annotation,
+    Clip,
     Image,
     Job,
     LabelClass,
     Project,
     Snapshot,
+    Track,
     User,
 )
 from app.security import developer, viewer
@@ -247,6 +249,8 @@ def delete_class(
         image.revision += 1  # open editors must reload
         if project.task == "classify":
             image.status = "unlabeled"
+    tracked = select(Track.clip_id).where(Track.class_id == class_id)
+    db.execute(update(Clip).where(Clip.id.in_(tracked)).values(revision=Clip.revision + 1))
     audit.record(db, user, "class.delete", f"{project.name}: {label_class.name}")
     db.delete(label_class)
     db.commit()
