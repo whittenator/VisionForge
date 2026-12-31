@@ -21,7 +21,5 @@ def test_a_half_written_checkpoint_is_skipped(tmp_path: Path) -> None:
 def test_a_model_that_has_just_started_is_never_chosen() -> None:
     assert passes_to_ignore(epochs=100, steps=10) == 20
     assert passes_to_ignore(epochs=20, steps=1000) == 1  # one pass over many images teaches enough
-    assert (
-        passes_to_ignore(epochs=7, steps=10) == 3
-    )  # must leave some to choose from
+    assert passes_to_ignore(epochs=7, steps=10) == 3  # must leave some to choose from
     assert passes_to_ignore(epochs=1, steps=10) == 0
