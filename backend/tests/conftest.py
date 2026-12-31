@@ -156,7 +156,7 @@ def run_server_jobs() -> None:
 class FakeWorker:
     """Speaks the worker protocol, without doing any machine learning."""
 
-    def __init__(self, token: str = "local-worker-token", version: str = "1.0.0") -> None:
+    def __init__(self, token: str = "local-worker-token", version: str = "1.1.0") -> None:
         self.http = TestClient(app, base_url="https://testserver")
         self.http.headers["Authorization"] = f"Bearer {token}"
         self.version = version

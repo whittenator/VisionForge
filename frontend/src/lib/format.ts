@@ -51,6 +51,22 @@ export function ago(iso: string | null, now = Date.now()): string {
   return new Date(iso).toLocaleDateString();
 }
 
+/** A moment in a video, such as 1:02:03. */
+export function clock(seconds: number, tenths = false): string {
+  const total = tenths ? Math.round(seconds * 10) / 10 : Math.floor(seconds + 1e-6);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const text = tenths ? s.toFixed(1).padStart(4, '0') : String(s).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${text}` : `${m}:${text}`;
+}
+
+/** Reads 90, 1:30 or 1:02:03. Returns null if it is something else. */
+export function fromClock(text: string): number | null {
+  if (!/^\s*(\d+:){0,2}\d+(\.\d+)?\s*$/.test(text)) return null;
+  return text.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
+}
+
 export function duration(from: string | null, to: string | null, now = Date.now()): string {
   if (!from) return '';
   const total = Math.max(

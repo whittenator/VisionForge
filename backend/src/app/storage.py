@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import re
 from collections.abc import Iterable, Iterator
 from functools import lru_cache
 from typing import IO, BinaryIO, cast
@@ -89,6 +90,17 @@ def delete_prefix(prefix: str) -> None:
     delete_keys([key for key, _ in list_objects(prefix)])
 
 
+def _range(request: Request) -> tuple[int, int] | None:
+    """The part of a file a video player asks for, as (first byte, length or 0 for the rest)."""
+    match = re.fullmatch(r"bytes=(\d+)-(\d*)", request.headers.get("range", ""))
+    if not match:
+        return None
+    first, last = int(match[1]), match[2]
+    if last and int(last) < first:
+        return None
+    return first, int(last) - first + 1 if last else 0
+
+
 def stream(
     request: Request, key: str, content_type: str, download_as: str | None = None
 ) -> StreamingResponse:
@@ -96,9 +108,12 @@ def stream(
     etag = f'"{key}"'
     if request.headers.get("if-none-match") == etag:
         return StreamingResponse(iter(()), status_code=304, headers={"ETag": etag})
+    wanted = _range(request)
     try:
-        response = client().get_object(_bucket(), key)
+        response = client().get_object(_bucket(), key, *(wanted or ()))
     except S3Error as exc:
+        if exc.code == "InvalidRange":
+            raise HTTPException(416, "The file is shorter than that.") from exc
         if exc.code == "NoSuchKey":
             raise HTTPException(404, "File not found.") from exc
         raise
@@ -111,6 +126,9 @@ def stream(
             response.release_conn()
 
     headers = {"ETag": etag, "Cache-Control": FOREVER, "X-Content-Type-Options": "nosniff"}
+    headers["Accept-Ranges"] = "bytes"
+    if wanted and (content_range := response.headers.get("content-range")):
+        headers["Content-Range"] = content_range
     if length := response.headers.get("content-length"):
         headers["Content-Length"] = length
     if download_as:
@@ -118,4 +136,5 @@ def stream(
             c if c.isascii() and (c.isalnum() or c in "-_.") else "_" for c in download_as
         )
         headers["Content-Disposition"] = f'attachment; filename="{safe}"'
-    return StreamingResponse(body(), media_type=content_type, headers=headers)
+    status = 206 if "Content-Range" in headers else 200
+    return StreamingResponse(body(), status, headers, media_type=content_type)

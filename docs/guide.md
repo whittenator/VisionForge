@@ -26,6 +26,8 @@ List the classes: the things to recognize. Use a few clear ones to begin with.
 
 Use images like the ones the model will see in real life: same camera, light and distance. Duplicates are skipped.
 
+For recordings, see [Video](#video).
+
 ## 3. Label
 
 **Start labeling** opens the next image without labels. Your work is saved as you go.
@@ -85,6 +87,39 @@ Under **Improve this model**, **Choose images** finds the unlabeled images the m
 
 Not every round helps. If the score stops rising, look at the mistakes: the usual cause is inconsistent labels, or a class with too few examples.
 
+## Video
+
+Under **Videos** you add recordings, also of several hours. MP4, MOV, MKV, WebM, AVI and other common formats work. You can use the rest of VisionForge during an upload. If it stops, choose the same file again and it continues.
+
+**Pick a part.** Look through the overview, set a start and an end, and press **Cut this section**. 5 frames per second is enough for most tracking. A section can have up to 3,000 frames, which is 10 minutes at that rate.
+
+![Two objects tracked by a model](images/tracking.png)
+
+**Track objects** (in projects that find objects):
+
+1. Draw a box around an object.
+2. Go some frames forward with `Shift` + `→`, and move the box to where the object is now. The frames in between are filled in.
+3. Play it with `P`. Where the box is off, correct it there.
+4. Where the object leaves, press `E` (**Gone from here**).
+
+| Key | |
+|---|---|
+| `←` `→` | One frame. With `Shift`, ten |
+| `,` `.` | Previous or next frame in which the selected box was set |
+| `P` | Play, pause |
+| `B` `V` | Draw a new object, select |
+| `E` | Gone from here |
+
+Once the project has a model, **Track with your model** does most of this. Then check the result. If one object became two, join them with **Same object as**. If two were mixed up, use **Other object from here**.
+
+**Use the frames.** When every object is tracked, add the frames to your images. One per second is usually enough, because neighboring frames look alike. A frame without a box teaches the model that nothing is there. If you change the tracks later, add the frames again: their labels are updated, except on images you corrected by hand.
+
+All frames of a section are used for the same purpose, either training or scoring. Otherwise the score would look better than it is. So cut several sections, from different times and places. With just one, the score is only a rough guide.
+
+**Run a model on a video** to find and count objects from start to end. You get a video with the objects marked, a count per class, and a table with every position. An object that leaves for more than two seconds counts as a new one when it comes back. Without a GPU this takes long: try a short video first.
+
+In the other kinds of projects you can add single frames and label them like any image.
+
 ## Using the model elsewhere
 
 **Download** gives you an ONNX file that runs in most languages and on most devices. The class names, image size and normalization are stored inside it, in the metadata entry `visionforge`:
@@ -104,6 +139,6 @@ print(info["task"], info["classes"], info["size"])
 | Role | Can |
 |---|---|
 | Viewer | Look at everything in projects |
-| Annotator | Also label images and try models |
-| Developer | Also create projects, add images, train and download |
+| Annotator | Also label images, track objects and try models |
+| Developer | Also create projects, add images and videos, train and download |
 | Administrator | Also manage people, workers and the system |

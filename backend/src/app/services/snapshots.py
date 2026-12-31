@@ -34,6 +34,7 @@ def assign_splits(images: list[Image]) -> None:
     A test image stays a test image forever, so scores of later models stay comparable.
     Each class is spread over the splits, starting with the rarest.
     """
+    _assign_clips(images)
     totals: Counter[str | None] = Counter(i.split for i in images if i.split)
     frequency = Counter(str(a.class_id) for i in images for a in i.annotations)
 
@@ -68,14 +69,56 @@ def assign_splits(images: list[Image]) -> None:
     _fill_empty(images, totals)
 
 
+def _by_clip(images: list[Image]) -> dict[uuid.UUID, list[Image]]:
+    clips: dict[uuid.UUID, list[Image]] = defaultdict(list)
+    for image in sorted(images, key=lambda i: i.frame or 0):
+        if image.clip_id:
+            clips[image.clip_id].append(image)
+    return clips
+
+
+def _assign_clips(images: list[Image]) -> None:
+    """Keep the frames of a video section together.
+
+    Neighboring frames are nearly the same picture. Spread over training and test images, they
+    would make a model look better than it is.
+    """
+    clips = _by_clip(images)
+    totals: Counter[str | None] = Counter(i.split for i in images if i.split)
+    for frames in sorted(clips.values(), key=lambda c: (-len(c), str(c[0].clip_id))):
+        placed = [i for i in frames if i.split]
+        new = [i for i in frames if not i.split]
+        for image in new if placed else ():
+            image.split = min(placed, key=lambda p: abs((p.frame or 0) - (image.frame or 0))).split
+        if not placed:
+            total = sum(totals.values()) + len(frames)
+            split = max(SHARES, key=lambda s: round(SHARES[s] * total - totals[s], 6))
+            for image in new:
+                image.split = split
+        totals.update(i.split for i in new)
+
+
+def _donate(images: list[Image], donor: str, split: str) -> list[Image]:
+    """What a split gives away to an empty one."""
+    available = [i for i in images if i.split == donor]
+    if single := [i for i in available if i.clip_id is None]:
+        return [min(single, key=_order)]
+    clips = sorted(_by_clip(available).values(), key=len)
+    if len(clips) > 1:
+        return clips[0]
+    # Everything is one section, so cut it by time. Only the frames next to the cut look alike.
+    return clips[0][-max(1, round(SHARES[split] * len(images))) :]
+
+
 def _fill_empty(images: list[Image], totals: Counter[str | None]) -> None:
     for split in ("val", "test", "train"):
         if totals[split] == 0:
             donor = max(SHARES, key=lambda s: totals[s])
-            image = min((i for i in images if i.split == donor), key=_order)
-            image.split = split
-            totals[donor] -= 1
-            totals[split] += 1
+            given = _donate(images, donor, split)
+            for image in given:
+                image.split = split
+            totals[donor] -= len(given)
+            totals[split] += len(given)
 
 
 def _manifest(project: Project, images: list[Image]) -> dict[str, Any]:
@@ -94,9 +137,11 @@ def _manifest(project: Project, images: list[Image]) -> dict[str, Any]:
                 "split": i.split,
                 "labels": [
                     {"type": a.type, "class": index[a.class_id], "geometry": a.geometry}
+                    | ({"track": a.track} if a.track is not None else {})
                     for a in i.annotations
                 ],
             }
+            | ({"clip": str(i.clip_id), "frame": i.frame} if i.clip_id else {})
             for i in images
         ],
     }

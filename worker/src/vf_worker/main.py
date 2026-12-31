@@ -248,14 +248,14 @@ class Worker:
 
 
 def clean_up(now: float | None = None) -> None:
-    """Drop the least recently used images over the limit, and old job folders."""
+    """Drop the least recently used files over the limit, and old job folders."""
     now = now or time.time()
     if config.JOBS.exists():
         for folder in config.JOBS.iterdir():
             if folder.stat().st_mtime < now - KEEP_FAILED_DAYS * 86400:
                 shutil.rmtree(folder, ignore_errors=True)
     files: list[tuple[float, int, Path]] = []
-    for root in (config.IMAGES, config.DATA / "models"):
+    for root in (config.IMAGES, config.DATA / "models", config.DATA / "videos"):
         for path in root.rglob("*") if root.exists() else ():
             if path.is_file():
                 stat = path.stat()

@@ -25,7 +25,7 @@ function describe(detail: unknown): string {
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { ...HEADERS };
   let payload: BodyInit | undefined;
-  if (body instanceof FormData) payload = body;
+  if (body instanceof FormData || body instanceof Blob) payload = body;
   else if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
     payload = JSON.stringify(body);
@@ -85,4 +85,5 @@ export function upload<T>(
 }
 
 export const fileUrl = (id: string) => `/api/images/${id}/file`;
+export const frameUrl = (clip: string, frame: number) => `/api/clips/${clip}/frames/${frame}`;
 export const thumbUrl = (id: string) => `/api/images/${id}/thumb`;

@@ -90,13 +90,13 @@
 
 **Done when:** one full round runs from the UI and shows before and after scores.
 
-## Phase 8: Video (moved to 1.1)
-- [ ] T801 Upload with progress; extraction with preview, clear interval, no duplicates [B12]
-- [ ] T802 Tracks data model: object ID, keyframes, visibility
-- [ ] T803 Player with timeline and frame stepping
-- [ ] T804 Keyframes with interpolation; split, merge and end tracks [B13]
-- [ ] T805 Automatic tracking with the project's detector, then correction
-- [ ] T806 Keep frames of one clip in the same split; export track IDs
+## Phase 8: Video (moved to 1.1, see `specs/006-video/spec.md`)
+- [x] T801 Upload with progress; extraction with preview, clear interval, no duplicates [B12]
+- [x] T802 Tracks data model: object ID, keyframes, visibility
+- [x] T803 Player with timeline and frame stepping
+- [x] T804 Keyframes with interpolation; split, merge and end tracks [B13]
+- [x] T805 Automatic tracking with the project's detector, then correction
+- [x] T806 Keep frames of one clip in the same split; export track IDs
 
 **Done when:** an object labeled in one frame is tracked, corrected, and used in training.
 

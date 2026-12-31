@@ -1,9 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { ApiError, upload } from '../lib/api';
 import { plural } from '../lib/format';
 import { isActive, useJob } from '../lib/queries';
+import { isVideo, sendVideo } from '../lib/uploads';
 import type { Job, Project } from '../lib/types';
 import { Button, Dialog, Problem, Progress } from './ui';
 
@@ -24,6 +26,7 @@ interface Tally {
 /** One place to add images: loose files, or a zip with or without labels. */
 export function AddData({ project, onClose }: { project: Project; onClose: () => void }) {
   const client = useQueryClient();
+  const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
   const stopped = useRef(false);
   const [over, setOver] = useState(false);
@@ -52,8 +55,16 @@ export function AddData({ project, onClose }: { project: Project; onClose: () =>
   }, []);
 
   const start = async (list: FileList | null) => {
-    const files = [...(list ?? [])];
-    if (!files.length || busy) return;
+    const chosen = [...(list ?? [])];
+    if (!chosen.length || busy) return;
+    const videos = chosen.filter(isVideo);
+    for (const file of videos) void sendVideo(project.id, file, refresh);
+    const files = chosen.filter((f) => !isVideo(f));
+    if (!files.length) {
+      onClose();
+      void navigate(`/projects/${project.id}/videos`);
+      return;
+    }
     setError(null);
     setJobId(null);
     setTally(null);
@@ -123,12 +134,12 @@ export function AddData({ project, onClose }: { project: Project; onClose: () =>
           className={`rounded-lg border-2 border-dashed px-6 py-10 text-center ${over ? 'border-accent bg-accent/5' : 'border-line'}`}
         >
           <Upload className="mx-auto mb-3 text-soft" aria-hidden />
-          <p className="mb-4">Drop images or a zip file here</p>
+          <p className="mb-4">Drop images, videos or a zip file here</p>
           <input
             ref={input}
             type="file"
             multiple
-            accept="image/*,.zip"
+            accept="image/*,video/*,.zip"
             aria-label="Choose files"
             className="sr-only"
             tabIndex={-1}
@@ -142,7 +153,7 @@ export function AddData({ project, onClose }: { project: Project; onClose: () =>
         </div>
         <p className="text-sm text-soft">
           A zip can hold just images, or images with labels ({FORMATS[project.task]}). Images that
-          are already in this project are skipped. Videos are not supported yet.
+          are already in this project are skipped. Videos appear under Videos.
         </p>
         {tally && (
           <div className="space-y-2">

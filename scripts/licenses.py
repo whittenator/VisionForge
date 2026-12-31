@@ -21,6 +21,7 @@ ALLOWED = re.compile(
     r"|CNRI|NVIDIA Proprietary|NVIDIA-Proprietary|Public Domain",
     re.I,
 )
+GPL_LIBRARIES = re.compile(r"^lib(x264|x265|xvidcore|postproc|rubberband|vidstab|fdk)")
 # Packages that do not state their license in a readable way, checked by hand.
 CHECKED = {
     "cuda-toolkit": "NVIDIA Proprietary Software",  # an empty package that names others
@@ -45,6 +46,11 @@ def license_of(package: Distribution) -> str:
     return first[:80]
 
 
+def bundled(package: Distribution) -> list[str]:
+    """GPL libraries inside a package, whatever license the package itself states."""
+    return [f.name for f in package.files or [] if ".so" in f.name and GPL_LIBRARIES.search(f.name)]
+
+
 def main() -> None:
     rows, problems = [], []
     for package in distributions():
@@ -55,6 +61,7 @@ def main() -> None:
         options = re.split(r"\bOR\b", text)
         if not any(ALLOWED.search(o) and not BLOCKED.search(o) for o in options):
             problems.append(f"{name} {package.version}: {text or 'no license stated'}")
+        problems += [f"{name} {package.version} contains {file}" for file in bundled(package)]
     if "--list" in sys.argv:
         print("| Package | Version | License |\n|---|---|---|")
         for row in sorted(set(rows), key=lambda r: r[0].lower()):

@@ -16,9 +16,10 @@ Changes that touch training, workers, Compose or the scripts also need `./script
 ## Where things are
 
 - `backend/src/app/api/*.py`: one file per topic. Routes check the role and input, then call `services/`.
-- `backend/src/app/services/`: the logic. `jobs.py` is the queue, `snapshots.py` freezes training data, `archives.py` imports and exports, `rounds.py` is active learning.
-- `backend/src/app/models.py`: all tables. Project → images (with labels as JSON), classes, snapshots, runs, models, evaluations, rounds. Jobs and workers stand alone.
-- `worker/src/vf_worker/main.py`: asks for jobs. `job.py` runs each in a child process. `training.py`, `scoring.py` and `predictor.py` do the work.
+- `backend/src/app/services/`: the logic. `jobs.py` is the queue, `snapshots.py` freezes training data, `archives.py` imports and exports, `rounds.py` is active learning, `videos.py` and `tracks.py` are video.
+- `backend/src/app/models.py`: all tables. Project → images (with labels as JSON), videos → clips ("sections" in the app) → tracks, classes, snapshots, runs, models, evaluations, rounds. Jobs and workers stand alone.
+- `worker/src/vf_worker/main.py`: asks for jobs. `job.py` runs each in a child process. `training.py`, `scoring.py`, `predictor.py`, `video.py` and `tracking.py` do the work.
+- How boxes between keyframes are filled in is written twice, in `services/tracks.py` and `frontend/src/lib/tracks.ts`, with the same test cases. Change both.
 - `frontend/src/pages/`: one file per page. `lib/queries.ts` loads data, `lib/editor.ts` is the annotator's logic without React, `components/ui.tsx` has the shared parts.
 
 ## Conventions

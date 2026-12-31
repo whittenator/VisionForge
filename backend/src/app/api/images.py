@@ -37,6 +37,7 @@ class Label(BaseModel):
     class_id: uuid.UUID
     geometry: dict[str, Any] = Field(default_factory=dict)
     source: Literal["manual", "model", "import"] = "manual"
+    track: int | None = None
 
 
 class SaveLabels(BaseModel):
@@ -207,7 +208,9 @@ def read_image(
         "revision": image.revision,
         "labeled_by": labeler.name if labeler else None,
         "labeled_at": image.labeled_at,
-        "labels": [pick(a, "type", "class_id", "geometry", "source") for a in image.annotations],
+        "labels": [
+            pick(a, "type", "class_id", "geometry", "source", "track") for a in image.annotations
+        ],
         "suggestions": _suggestions(db, project, image) if image.status != "labeled" else None,
     }
 

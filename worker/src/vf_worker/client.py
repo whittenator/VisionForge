@@ -103,6 +103,16 @@ class JobClient:
     def input(self) -> bytes:
         return self._send("GET", "input").content
 
+    def video_part(self, number: int) -> bytes:
+        return self._send("GET", f"video/{number}").content
+
+    def frame(self, number: int) -> bytes:
+        return self._send("GET", f"frames/{number}").content
+
+    def send(self, name: str, data: bytes) -> None:
+        """Store a small file of this job."""
+        self._send("PUT", f"files/{name}", content=data)
+
     def image(self, image_id: str) -> Path:
         """Download an image once and keep it. Images never change on the server."""
         path = config.IMAGES / image_id[:2] / image_id

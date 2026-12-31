@@ -48,13 +48,17 @@ def run(ctx: Context, kind: str) -> dict[str, Any]:
         from vf_worker import training
 
         return training.run(ctx)
-    from vf_worker import scoring
+    from vf_worker import scoring, video
 
     handlers = {
         "evaluate": scoring.evaluate,
         "score": scoring.score,
         "embed": scoring.score,
         "predict": scoring.predict,
+        "video": video.look_through,
+        "clip": video.cut,
+        "track": video.track,
+        "video_run": video.run_model,
     }
     return handlers[kind](ctx)
 

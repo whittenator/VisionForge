@@ -17,14 +17,15 @@ The command contains a secret for that one worker. If it leaks, use **New instal
 The command pulls `ghcr.io/whittenator/visionforge-worker`, which is published with each release. To use your own build, put it in a registry your workers can reach and set `WORKER_IMAGE` in `.env`, without the ending:
 
 ```bash
-docker build -t registry.example.com/vf-worker:1.0.0-cuda --build-arg VARIANT=cuda worker
-# .env: WORKER_IMAGE=registry.example.com/vf-worker:1.0.0
+docker build -t registry.example.com/vf-worker:1.1.0-cuda --build-arg VARIANT=cuda worker
+# .env: WORKER_IMAGE=registry.example.com/vf-worker:1.1.0
 ```
 
 ## How jobs are shared out
 
 - Each worker does one training job at a time, and small jobs such as predictions next to it.
 - Jobs go to the first free worker, unless you choose one under **More options** when training.
+- A worker that handles a video keeps a copy of it for a while, so give it enough free disk for your largest one.
 - **Switch off** lets a worker finish what it is doing and then gives it nothing new.
 
 ## When something goes wrong

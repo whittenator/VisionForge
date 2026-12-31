@@ -57,7 +57,7 @@ docker compose logs --tail 100 api      # or web, worker, postgres, storage
 | An administrator is locked out | `echo 'a new long password' \| docker compose exec -T api python -m app.cli reset-password you@example.com` |
 | "Too many attempts" when signing in | Wait 15 minutes |
 | Training waits forever | Check that a worker is online and switched on |
-| The disk is full | Delete old models, versions or projects. Freed space returns after a while |
+| The disk is full | Delete old videos, models, versions or projects. Freed space returns after a while |
 | You changed `POSTGRES_PASSWORD` and nothing works | Postgres keeps its first password. Put the old one back |
 
 Each API answer has an `x-request-id` header. Search for it in the API log to find the matching entry.

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import io
 import uuid
+from typing import Any
 
 from PIL import Image as Picture
 from PIL import ImageOps, UnidentifiedImageError
@@ -78,6 +79,13 @@ def add(db: Session, project: Project, filename: str, data: bytes) -> Image:
         db.commit()
         return existing
 
+    return store(db, project, filename, data, digest)
+
+
+def store(
+    db: Session, project: Project, filename: str, data: bytes, digest: str, **fields: Any
+) -> Image:
+    """Store an image. `digest` tells it apart from the project's other images."""
     stored, extension, mime, picture = _prepare(data)
     image_id = uuid.uuid4()
     base = f"projects/{project.id}"
@@ -92,6 +100,7 @@ def add(db: Session, project: Project, filename: str, data: bytes) -> Image:
         size_bytes=len(stored),
         width=picture.width,
         height=picture.height,
+        **fields,
     )
     storage.put_bytes(image.storage_key, stored, mime)
     storage.put_bytes(image.thumb_key, _thumbnail(picture), "image/webp")

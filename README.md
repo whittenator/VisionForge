@@ -7,6 +7,7 @@ Label images, train a model, see where it goes wrong, and improve it. On your ow
 - **Three tasks:** find objects (boxes), outline objects (masks), and sort whole images.
 - **Fast labeling:** keyboard-first, autosave, undo, and suggestions from your own model.
 - **Training without expertise:** choose fast, balanced or accurate. Everything else has a sensible default.
+- **Video:** track objects through a recording by labeling a few frames, or let your model do it. Run a model on hours of video to find and count things.
 - **Results in plain words:** what it finds, what it misses, and the images it gets most wrong.
 - **Active learning:** it picks the images that will help the model most.
 - **More GPUs when you need them:** connect another machine with one command. No ports to open.
@@ -46,7 +47,7 @@ Workers ask the API for jobs and send back results. They never see the database 
 
 Models: [RF-DETR](https://github.com/roboflow/rf-detr) for objects and [timm](https://github.com/huggingface/pytorch-image-models) for whole images, both Apache-2.0. No part of VisionForge depends on AGPL software. See [THIRD_PARTY.md](THIRD_PARTY.md).
 
-Planned for 1.1: video, and training on points.
+Not included yet: training on points, and tracking outlines in video.
 
 ## License
 

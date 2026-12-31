@@ -70,22 +70,22 @@ jobs:
         run: |
           # An address that containers can reach too, for the second worker.
           ./scripts/setup.sh --address 172.17.0.1 --email admin@example.com --gpu none --certificate internal
-          echo WORKER_IMAGE=visionforge-worker:1.0.0 >> .env
+          echo WORKER_IMAGE=visionforge-worker:1.1.0 >> .env
           docker compose build
       - name: Worker tests
         run: |
-          docker run --rm --user root -v "$PWD/worker:/src" -w /src visionforge-worker:1.0.0-cpu \
+          docker run --rm --user root -v "$PWD/worker:/src" -w /src visionforge-worker:1.1.0-cpu \
             sh -c "pip install -q pytest && python -m pytest -q -p no:cacheprovider"
       - name: Licenses
         run: |
-          for image in visionforge-api:1.0.0 visionforge-worker:1.0.0-cpu; do
+          for image in visionforge-api:1.1.0 visionforge-worker:1.1.0-cpu; do
             docker run --rm -v "$PWD/scripts:/s:ro" "$image" python /s/licenses.py
           done
       - name: Start
         run: docker compose up -d --wait --wait-timeout 180
       - name: Train every kind of model
         run: |
-          pip install httpx pillow
+          pip install httpx pillow opencv-python-headless
           ./scripts/test-stack.sh
       - name: Web app in a real browser
         working-directory: frontend

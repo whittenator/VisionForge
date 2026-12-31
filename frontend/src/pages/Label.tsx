@@ -16,15 +16,7 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react';
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Canvas, type CanvasHandle, type Tool } from '../components/Canvas';
 import {
@@ -32,16 +24,18 @@ import {
   Button,
   Dialog,
   Empty,
+  Icon,
   LinkButton,
   Loaded,
   Loading,
   Problem,
 } from '../components/ui';
-import { ApiError, fileUrl, get, post, put } from '../lib/api';
+import { fileUrl, get, post, put } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { editor, emptyEditor } from '../lib/editor';
 import { percent, plural } from '../lib/format';
 import { useProject } from '../lib/queries';
+import { useSaving } from '../lib/saving';
 import type {
   ImageDetail,
   Item,
@@ -53,7 +47,6 @@ import type {
   Shape,
 } from '../lib/types';
 
-const AUTOSAVE_MS = 700;
 const SHORTCUTS: [string, string][] = [
   ['1 to 9', 'Choose a class, or change the selected label'],
   ['B / P / O', 'Draw a box, an outline or a point'],
@@ -174,7 +167,21 @@ function Editor({
   const canvas = useRef<CanvasHandle>(null);
   const classes = useMemo(() => new Map(project.classes.map((c) => [c.id, c])), [project.classes]);
 
-  const saving = useSaving(image, state.labels, state.version, readOnly);
+  const saving = useSaving({
+    revision: image.revision,
+    done: image.status === 'labeled',
+    value: state.labels,
+    version: state.version,
+    readOnly,
+    send: async (labels, revision, done) => {
+      const saved = await put<{ revision: number; status: string }>(`/images/${image.id}/labels`, {
+        labels,
+        revision,
+        done,
+      });
+      return { revision: saved.revision, done: saved.status === 'labeled' };
+    },
+  });
 
   const go = useCallback(
     async (direction: 'next' | 'previous' | 'todo') => {
@@ -605,7 +612,7 @@ function Editor({
   );
 }
 
-function rememberedClass(project: ProjectDetail): string {
+export function rememberedClass(project: ProjectDetail): string {
   const saved = sessionStorage.getItem(`class-${project.id}`);
   return project.classes.find((c) => c.id === saved)?.id ?? project.classes[0]?.id ?? '';
 }
@@ -622,112 +629,4 @@ export async function prediction(jobId: string): Promise<NamedItem[]> {
     await new Promise((r) => setTimeout(r, 500));
   }
   throw new Error('No worker has picked this up. Check that one is online under Workers.');
-}
-
-/** Saves changes shortly after they are made, one request at a time. */
-function useSaving(image: ImageDetail, labels: Label[], version: number, readOnly: boolean) {
-  const [error, setError] = useState<Error | null>(null);
-  const [busy, setBusy] = useState<'auto' | 'done' | null>(null);
-  const [done, setDone] = useState(image.status === 'labeled');
-  const [savedVersion, setSavedVersion] = useState(0);
-  const revision = useRef(image.revision);
-  const chain = useRef<Promise<boolean>>(Promise.resolve(true));
-  const latest = useRef({ labels, version, saved: 0, done: image.status === 'labeled' });
-  useEffect(() => {
-    latest.current.labels = labels;
-    latest.current.version = version;
-  });
-
-  const send = useCallback(
-    async (finish?: boolean): Promise<boolean> => {
-      const now = latest.current;
-      if (!finish && now.version === now.saved) return true;
-      const sent = now.version;
-      setBusy(finish ? 'done' : 'auto');
-      try {
-        const saved = await put<{ revision: number; status: string }>(
-          `/images/${image.id}/labels`,
-          {
-            labels: now.labels,
-            revision: revision.current,
-            // Changing a finished image keeps it finished.
-            done: finish || now.done,
-          },
-        );
-        revision.current = saved.revision;
-        latest.current.saved = sent;
-        latest.current.done = saved.status === 'labeled';
-        setDone(saved.status === 'labeled');
-        setSavedVersion(sent);
-        setError(null);
-        return true;
-      } catch (e) {
-        setError(e instanceof Error ? e : new Error('Could not save.'));
-        return false;
-      } finally {
-        setBusy(null);
-      }
-    },
-    [image.id],
-  );
-  const save = useCallback(
-    (finish?: boolean) => {
-      chain.current = chain.current.then(() => send(finish));
-      return chain.current;
-    },
-    [send],
-  );
-
-  const conflict = error instanceof ApiError && error.status === 409;
-  useEffect(() => {
-    if (readOnly || conflict || version === savedVersion) return;
-    const timer = setTimeout(() => void save(), AUTOSAVE_MS);
-    return () => clearTimeout(timer);
-  }, [version, savedVersion, save, readOnly, conflict]);
-
-  // Leaving the page must not lose the last change.
-  useEffect(() => {
-    if (readOnly) return;
-    const warn = (e: BeforeUnloadEvent) => {
-      if (latest.current.version !== latest.current.saved) {
-        void save();
-        e.preventDefault();
-      }
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => {
-      window.removeEventListener('beforeunload', warn);
-      void save();
-    };
-  }, [save, readOnly]);
-
-  const text = error ? 'Not saved' : busy ? 'Saving' : version === savedVersion ? 'Saved' : '';
-  const flush = () => (readOnly ? Promise.resolve(true) : save());
-  return { save, flush, error, conflict, busy, done, text };
-}
-
-function Icon({
-  label,
-  on,
-  children,
-  ...rest
-}: {
-  label: string;
-  on?: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      aria-pressed={on}
-      className={`rounded-md p-2 disabled:opacity-40 ${on ? 'bg-accent text-page' : 'text-soft hover:bg-raised hover:text-ink'}`}
-      {...rest}
-    >
-      {children}
-    </button>
-  );
 }

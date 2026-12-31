@@ -87,6 +87,8 @@ def _folder(class_name: str) -> str:
 def _coco(manifest: dict[str, Any], names: dict[str, str]) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
     annotations: list[dict[str, Any]] = []
+    clips: dict[str, int] = {}
+    tracks: dict[tuple[str, int], int] = {}
     has_points = any(x["type"] == "point" for i in manifest["images"] for x in i["labels"])
     for number, image in enumerate(manifest["images"], 1):
         items.append(
@@ -98,6 +100,11 @@ def _coco(manifest: dict[str, Any], names: dict[str, str]) -> dict[str, Any]:
                 "split": image["split"],
             }
         )
+        clip = image.get("clip")
+        if clip:
+            # Named as in the COCO-style video datasets.
+            video_id = clips.setdefault(clip, len(clips) + 1)
+            items[-1] |= {"video_id": video_id, "frame_index": image["frame"]}
         for label in image["labels"]:
             shape = label["geometry"]
             row: dict[str, Any] = {
@@ -106,6 +113,8 @@ def _coco(manifest: dict[str, Any], names: dict[str, str]) -> dict[str, Any]:
                 "category_id": label["class"] + 1,
                 "iscrowd": 0,
             }
+            if clip and "track" in label:
+                row["track_id"] = tracks.setdefault((clip, label["track"]), len(tracks) + 1)
             if label["type"] == "point":
                 row |= {
                     "keypoints": [shape["x"], shape["y"], 2],

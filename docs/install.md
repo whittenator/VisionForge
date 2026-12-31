@@ -3,7 +3,7 @@
 ## What you need
 
 - Linux on x86-64, with Docker Engine 25 or newer and the Compose plugin
-- 4 processor cores, 16 GB of memory, 50 GB of free disk plus room for your images
+- 4 processor cores, 16 GB of memory, 50 GB of free disk plus room for your images and videos
 - Ports 80 and 443 free
 - For an NVIDIA GPU: a current driver and the [Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
 - For an AMD GPU: a [GPU and driver supported by ROCm](https://rocm.docs.amd.com/projects/install-on-linux/en/latest/). **AMD support is experimental.**

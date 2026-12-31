@@ -26,7 +26,10 @@ import { Projects } from './pages/Projects';
 import { ProjectSettings } from './pages/ProjectSettings';
 import { Results } from './pages/Results';
 import { RunPage } from './pages/Run';
+import { SectionPage } from './pages/Section';
 import { Train } from './pages/Train';
+import { VideoPage } from './pages/Video';
+import { Videos } from './pages/Videos';
 import { Workers } from './pages/Workers';
 
 const TAB =
@@ -53,7 +56,7 @@ function Shell() {
   }
   if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   const alerts = system.data?.alerts.length ?? 0;
-  const labeling = /\/label\/./.test(location.pathname);
+  const labeling = /\/(label|sections)\/./.test(location.pathname);
   const links: [string, string][] = [
     ['/projects', 'Projects'],
     ['/models', 'Models'],
@@ -166,12 +169,15 @@ const router = createBrowserRouter([
       { index: true, element: <Navigate to="/projects" replace /> },
       { path: 'projects', element: <Projects /> },
       { path: 'projects/:projectId/label/:imageId', element: <LabelPage /> },
+      { path: 'projects/:projectId/videos/sections/:clipId', element: <SectionPage /> },
       {
         path: 'projects/:projectId',
         element: <ProjectLayout />,
         children: [
           { index: true, element: <Images /> },
           { path: 'label', element: <LabelStart /> },
+          { path: 'videos', element: <Videos /> },
+          { path: 'videos/:videoId', element: <VideoPage /> },
           { path: 'train', element: <Train /> },
           { path: 'runs/:runId', element: <RunPage /> },
           { path: 'results/:modelId?', element: <Results /> },
