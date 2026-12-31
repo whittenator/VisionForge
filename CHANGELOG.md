@@ -14,6 +14,7 @@ Video.
 Fixed:
 
 - Training that crashed while saving its progress could not continue
+- Training on a small project could keep a model from its first pass, which then never found one of the classes
 - The worker image contained GPL video encoders, which were never used. The license check now looks inside packages too
 
 Upgrade with `./scripts/upgrade.sh`. Remote workers must be upgraded too.
