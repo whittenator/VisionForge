@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import sys
 from importlib.metadata import Distribution, distributions
+from pathlib import Path
 
 # LGPL is allowed: those packages are used unmodified, as separate libraries.
 BLOCKED = re.compile(
@@ -21,7 +22,9 @@ ALLOWED = re.compile(
     r"|CNRI|NVIDIA Proprietary|NVIDIA-Proprietary|Public Domain",
     re.I,
 )
-GPL_LIBRARIES = re.compile(r"^lib(x264|x265|xvidcore|postproc|rubberband|vidstab|fdk)")
+GPL_FILES = re.compile(
+    r"^lib(x264|x265|xvidcore|postproc|rubberband|vidstab|fdk|cholmod)\S*\.so|^roc(gdb|gcore|coremerge)"
+)
 # Packages that do not state their license in a readable way, checked by hand.
 CHECKED = {
     "cuda-toolkit": "NVIDIA Proprietary Software",  # an empty package that names others
@@ -29,10 +32,16 @@ CHECKED = {
     "setuptools": "MIT",
     "torch-hungarian": "Apache-2.0",
 }
+# AMD states no license in its packages. They hold its own libraries and LLVM under these, and
+# system libraries under the LGPL. worker/amd.sh removes the parts under the GPL.
+AMD = re.compile(r"^rocm$|^rocm-sdk-(core|libraries|device-gfx\w+)$")
+AMD_LICENSES = "MIT, NCSA, BSD, Apache-2.0, LGPL"
 
 
 def license_of(package: Distribution) -> str:
     meta = package.metadata
+    if AMD.search(meta["Name"].lower()):
+        return AMD_LICENSES
     if expression := meta.get("License-Expression"):
         return expression
     classifiers = [
@@ -47,8 +56,9 @@ def license_of(package: Distribution) -> str:
 
 
 def bundled(package: Distribution) -> list[str]:
-    """GPL libraries inside a package, whatever license the package itself states."""
-    return [f.name for f in package.files or [] if ".so" in f.name and GPL_LIBRARIES.search(f.name)]
+    """GPL files inside a package, whatever license the package itself states."""
+    found = [f for f in package.files or [] if GPL_FILES.search(f.name)]
+    return [f.name for f in found if Path(str(f.locate())).exists()]
 
 
 def main() -> None:
