@@ -222,7 +222,8 @@ def test_gpus_in_wsl_are_read_from_the_training_library(
     assert found["gpus"] == [{"name": "RX 9070 XT", "memory": 1000}]
     assert found["gpu_ready"]
     (tmp_path / "torch.py").write_text("raise ImportError('broken')")
-    assert not hardware.describe()["gpu_ready"]
+    broken = hardware.describe()
+    assert broken["gpus"] and not broken["gpu_ready"]  # shown as a problem in the app
 
 
 def test_telemetry_works_on_this_machine() -> None:

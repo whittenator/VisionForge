@@ -84,9 +84,11 @@ def _wsl() -> list[dict[str, Any]]:
         done = subprocess.run(
             [sys.executable, "-c", code], timeout=180, check=True, stdout=subprocess.PIPE, text=True
         )
-        return json.loads(done.stdout.splitlines()[-1])
+        found = json.loads(done.stdout.splitlines()[-1])
     except (subprocess.SubprocessError, ValueError, IndexError):
-        return []
+        found = []
+    # Windows passed a GPU on, so say that it does not work instead of quietly using the processor.
+    return found or [{"name": "GPU in Windows", "memory": 0}]
 
 
 def gpus() -> list[dict[str, Any]]:

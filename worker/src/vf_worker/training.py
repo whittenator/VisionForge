@@ -53,7 +53,8 @@ def run(ctx: Context) -> dict[str, Any]:
             raise JobError(f"There are no images for the {name} part. Label more images.")
     print(
         f"Training {recipe.architecture} on {len(splits['train'])} images, "
-        f"checking on {len(splits['val'])}, scoring on {len(splits['test'])}"
+        f"checking on {len(splits['val'])}, scoring on {len(splits['test'])}, "
+        f"with the {'GPU' if ctx.gpu else 'processor'}"
     )
 
     ctx.progress(0.0, "Getting the images")

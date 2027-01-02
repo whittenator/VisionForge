@@ -116,7 +116,8 @@ function WorkerCard({ worker: w }: { worker: Worker }) {
             // In WSL, nothing says how much is in use.
             return used === undefined ? (
               <p key={i} className="text-sm">
-                {g.name}, {bytes(g.memory)}
+                {g.name}
+                {g.memory > 0 && `, ${bytes(g.memory)}`}
               </p>
             ) : (
               <Meter
