@@ -20,7 +20,14 @@ docker info >/dev/null 2>&1 || { echo "Docker is not running, or this user may n
 options=()
 case "$VF_GPU" in
   cuda) options+=(--gpus all) ;;
-  rocm) options+=(--device /dev/kfd --device /dev/dri --group-add "$(stat -c %g /dev/kfd)") ;;
+  rocm)
+    if [[ -e /dev/kfd ]]; then
+      options+=(--device /dev/kfd --device /dev/dri --group-add "$(stat -c %g /dev/kfd)")
+    elif [[ -e /dev/dxg ]]; then # Linux inside Windows (WSL 2)
+      options+=(--device /dev/dxg -v /usr/lib/wsl/lib/libdxcore.so:/usr/lib/libdxcore.so:ro)
+    else
+      echo "No AMD GPU was found. Check that its driver is installed." >&2; exit 1
+    fi ;;
   cpu) ;;
   *) echo "VF_GPU must be cuda, rocm or cpu, not '$VF_GPU'" >&2; exit 1 ;;
 esac

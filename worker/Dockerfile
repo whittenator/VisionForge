@@ -23,6 +23,12 @@ RUN set -eu; \
       rocm) other rocm7.14 2.15.0 0.29.1 ;; \
       *) echo "VARIANT must be cpu, cuda or rocm" >&2; exit 1 ;; \
     esac
+# PyTorch for AMD needs a library that this small system leaves out. After the large downloads,
+# so that a change here does not repeat them.
+RUN set -eu; if [ "$VARIANT" = rocm ]; then \
+      apt-get update && apt-get install -y --no-install-recommends libatomic1 \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
 
 COPY src .
 RUN python -m compileall -q . \
