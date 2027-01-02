@@ -202,5 +202,29 @@ def test_amd_gpus_are_read_from_the_driver(tmp_path: Path) -> None:
     assert hardware._amd(tmp_path) == expected
 
 
+def test_gpus_in_wsl_are_read_from_the_training_library(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "torch.py").write_text(
+        "print('a warning')\n"
+        "class One: name = 'RX 9070 XT'; total_memory = 1000\n"
+        "class cuda:\n"
+        "    is_available = staticmethod(lambda: True)\n"
+        "    device_count = staticmethod(lambda: 1)\n"
+        "    get_device_properties = staticmethod(lambda i: One)\n"
+    )
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    monkeypatch.setattr(hardware, "gpus", lambda: [])
+    monkeypatch.setattr(hardware, "WSL_DEVICE", tmp_path / "dxg")
+    assert hardware.describe()["gpus"] == []
+    (tmp_path / "dxg").touch()
+    found = hardware.describe()
+    assert found["gpus"] == [{"name": "RX 9070 XT", "memory": 1000}]
+    assert found["gpu_ready"]
+    (tmp_path / "torch.py").write_text("raise ImportError('broken')")
+    broken = hardware.describe()
+    assert broken["gpus"] and not broken["gpu_ready"]  # shown as a problem in the app
+
+
 def test_telemetry_works_on_this_machine() -> None:
     assert hardware.telemetry()["memory_used"] > 0

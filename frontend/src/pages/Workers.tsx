@@ -111,14 +111,23 @@ function WorkerCard({ worker: w }: { worker: Worker }) {
       )}
       {w.online && h.memory && (
         <div className="space-y-3">
-          {h.gpus?.map((g, i) => (
-            <Meter
-              key={i}
-              label={g.name}
-              value={(t.gpus?.[i]?.memory_used ?? 0) / g.memory}
-              text={`${bytes(t.gpus?.[i]?.memory_used ?? 0)} of ${bytes(g.memory)}`}
-            />
-          ))}
+          {h.gpus?.map((g, i) => {
+            const used = t.gpus?.[i]?.memory_used;
+            // In WSL, nothing says how much is in use.
+            return used === undefined ? (
+              <p key={i} className="text-sm">
+                {g.name}
+                {g.memory > 0 && `, ${bytes(g.memory)}`}
+              </p>
+            ) : (
+              <Meter
+                key={i}
+                label={g.name}
+                value={used / g.memory}
+                text={`${bytes(used)} of ${bytes(g.memory)}`}
+              />
+            );
+          })}
           <Meter
             label={`Processor, ${plural(h.cores ?? 1, 'core')}`}
             value={(t.cpu ?? 0) / 100}

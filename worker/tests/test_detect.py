@@ -6,7 +6,8 @@ from pathlib import Path
 
 import torch
 
-from vf_worker.detect import last_checkpoint, passes_to_ignore
+from vf_worker.detect import last_checkpoint
+from vf_worker.training import passes_to_ignore
 
 
 def test_a_half_written_checkpoint_is_skipped(tmp_path: Path) -> None:

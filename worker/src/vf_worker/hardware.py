@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import platform
 import shutil
 import subprocess
@@ -14,6 +15,7 @@ import psutil
 from vf_worker import config
 
 AMD_VENDOR = "0x1002"
+WSL_DEVICE = Path("/dev/dxg")
 
 
 def _nvidia() -> list[dict[str, Any]]:
@@ -69,6 +71,26 @@ def _amd(root: Path = Path("/sys/class/drm")) -> list[dict[str, Any]]:
     return gpus
 
 
+def _wsl() -> list[dict[str, Any]]:
+    """Linux inside Windows has no driver files, so ask the training library, in its own process."""
+    if not WSL_DEVICE.exists():
+        return []
+    code = (
+        "import json, torch; c = torch.cuda; d = range(c.device_count());"
+        "p = [c.get_device_properties(i) for i in d];"
+        "print(json.dumps([{'name': x.name, 'memory': x.total_memory} for x in p]))"
+    )
+    try:
+        done = subprocess.run(
+            [sys.executable, "-c", code], timeout=180, check=True, stdout=subprocess.PIPE, text=True
+        )
+        found = json.loads(done.stdout.splitlines()[-1])
+    except (subprocess.SubprocessError, ValueError, IndexError):
+        found = []
+    # Windows passed a GPU on, so say that it does not work instead of quietly using the processor.
+    return found or [{"name": "GPU in Windows", "memory": 0}]
+
+
 def gpus() -> list[dict[str, Any]]:
     return _nvidia() or _amd()
 
@@ -93,7 +115,7 @@ def gpu_works() -> bool:
 
 
 def describe() -> dict[str, Any]:
-    found = gpus()
+    found = gpus() or _wsl()
     return {
         "cpu": _cpu_name(),
         "cores": psutil.cpu_count() or 1,

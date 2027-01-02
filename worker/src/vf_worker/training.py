@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import shutil
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,8 @@ import onnx
 from vf_worker import scoring
 from vf_worker.job import Context, JobError
 from vf_worker.predictor import METADATA, Predictor
+
+SETTLING_STEPS = 200
 
 
 class Recipe:
@@ -53,7 +56,8 @@ def run(ctx: Context) -> dict[str, Any]:
             raise JobError(f"There are no images for the {name} part. Label more images.")
     print(
         f"Training {recipe.architecture} on {len(splits['train'])} images, "
-        f"checking on {len(splits['val'])}, scoring on {len(splits['test'])}"
+        f"checking on {len(splits['val'])}, scoring on {len(splits['test'])}, "
+        f"with the {'GPU' if ctx.gpu else 'processor'}"
     )
 
     ctx.progress(0.0, "Getting the images")
@@ -105,6 +109,15 @@ def epochs_for(images: int, batch: int, asked: int | None) -> int:
         return asked
     steps = max(1, images // batch)
     return min(100, max(20, round(4000 / steps)))
+
+
+def passes_to_ignore(epochs: int, steps: int) -> int:
+    """How many passes at the start may not become the model.
+
+    With few images to check on, a model that has just started can have the best score by chance.
+    For finding objects it can even win with 1% certainty for a whole class, and never find it.
+    """
+    return min(math.ceil(SETTLING_STEPS / steps), epochs // 2)
 
 
 def reset(folder: Path) -> None:

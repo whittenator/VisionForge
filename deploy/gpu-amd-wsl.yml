@@ -1,0 +1,8 @@
+# Like gpu-amd.yml, for Linux inside Windows (WSL 2). Chosen by scripts/setup.sh.
+# There, Windows has the driver, and Linux reaches it through one device and one library.
+services:
+  worker:
+    devices:
+      - /dev/dxg
+    volumes:
+      - /usr/lib/wsl/lib/libdxcore.so:/usr/lib/libdxcore.so:ro

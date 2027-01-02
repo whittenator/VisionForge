@@ -18,7 +18,13 @@ from torchvision.transforms import v2
 
 from vf_worker import config
 from vf_worker.job import Context, JobError
-from vf_worker.training import Recipe, describe_model, epochs_for, starting_weights
+from vf_worker.training import (
+    Recipe,
+    describe_model,
+    epochs_for,
+    passes_to_ignore,
+    starting_weights,
+)
 from vf_worker.weights import load_pinned
 
 BATCH = 32
@@ -139,6 +145,7 @@ def train(
     ]
     optimizer = torch.optim.AdamW(groups, weight_decay=0.02)
     steps = len(loader) * epochs
+    ignore = passes_to_ignore(epochs, len(loader))
     warmup = min(len(loader) * 2, steps // 5 + 1)
 
     def schedule(step: int) -> float:
@@ -193,7 +200,7 @@ def train(
         }
         ctx.history({k: round(v, 5) for k, v in row.items()})
         print(f"Pass {epoch + 1}: loss {row['loss']:.4f}, correct on check images {score:.1%}")
-        if (score, -val_loss) > (best["score"], -best["loss"]):
+        if epoch >= ignore and (score, -val_loss) > (best["score"], -best["loss"]):
             state = {k: v.cpu().clone() for k, v in network.state_dict().items()}
             best = {"score": score, "loss": val_loss, "epoch": epoch + 1, "state": state}
         partial = resume_path.with_suffix(".partial")

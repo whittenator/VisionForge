@@ -58,6 +58,8 @@ WORKER_VARIANT=cuda                                # rocm for AMD
 COMPOSE_FILE=compose.yml:deploy/gpu-nvidia.yml     # deploy/gpu-amd.yml for AMD
 ```
 
+For an AMD GPU in Windows, inside WSL 2, use `deploy/gpu-amd-wsl.yml`. `setup.sh` chooses it by itself. Windows needs a current AMD driver, and the GPU must be on [AMD's list for WSL](https://github.com/ROCm/librocdxg#wsl-compatibility-matrix). ROCm does not have to be installed in WSL.
+
 ## Without internet access
 
 Build the images on a connected machine and move them with `docker save` and `docker load`.

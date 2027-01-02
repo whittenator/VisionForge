@@ -29,7 +29,7 @@ ask() { # variable, question, default
 }
 found=none
 if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1; then found=nvidia
-elif [[ -e /dev/kfd ]]; then found=amd; fi
+elif [[ -e /dev/kfd ]] || { [[ -e /dev/dxg ]] && command -v rocminfo >/dev/null; }; then found=amd; fi
 
 ask address "Name or IP address people will type in their browser" localhost
 ask email "Email address of the first administrator" admin@example.com
@@ -45,7 +45,10 @@ ask certificate "Certificate: public (needs access from the internet) or interna
 case "$gpu" in
   none) variant=cpu files=compose.yml ;;
   nvidia) variant=cuda files=compose.yml:deploy/gpu-nvidia.yml ;;
-  amd) variant=rocm files=compose.yml:deploy/gpu-amd.yml ;;
+  amd)
+    variant=rocm files=compose.yml:deploy/gpu-amd.yml
+    # Linux inside Windows (WSL 2) reaches the GPU in another way.
+    if [[ ! -e /dev/kfd && -e /dev/dxg ]]; then files=compose.yml:deploy/gpu-amd-wsl.yml; fi ;;
   *) fail "--gpu must be none, nvidia or amd." ;;
 esac
 case "$certificate" in

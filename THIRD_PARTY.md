@@ -83,7 +83,7 @@ COCO and ImageNet have terms of their own for the images. Whether those matter f
 
 ## Worker
 
-`opencv-python-headless` contains FFmpeg libraries under the LGPL-2.1, for reading and writing video. The NVIDIA image also contains the CUDA libraries, under the [NVIDIA CUDA EULA](https://docs.nvidia.com/cuda/eula/).
+`opencv-python-headless` contains FFmpeg libraries under the LGPL-2.1, for reading and writing video. The NVIDIA image also contains the CUDA libraries, under the [NVIDIA CUDA EULA](https://docs.nvidia.com/cuda/eula/). The AMD image contains AMD's ROCm libraries, under the MIT, NCSA, BSD, Apache-2.0 and LGPL licenses. Their parts under the GPL, a debugger and CHOLMOD, are removed when the image is built.
 
 | Package | Version | License |
 |---|---|---|

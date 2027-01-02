@@ -14,7 +14,8 @@ Video.
 Fixed:
 
 - Training that crashed while saving its progress could not continue
-- Training on a small project could keep a model from its first pass, which then never found one of the classes
+- Training on a small project could keep a model from its first pass, which then never found one of the classes, or sorted more images wrong
+- AMD GPUs: the worker image could not start PyTorch, and GPUs in Windows (WSL 2) were not supported
 - The worker image contained GPL video encoders, which were never used. The license check now looks inside packages too
 
 Upgrade with `./scripts/upgrade.sh`. Remote workers must be upgraded too.
