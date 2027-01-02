@@ -16,12 +16,18 @@ import torch
 from vf_worker import config
 from vf_worker.job import Context, JobError
 from vf_worker.shapes import area, to_box, to_points
-from vf_worker.training import Recipe, describe_model, epochs_for, reset, starting_weights
+from vf_worker.training import (
+    Recipe,
+    describe_model,
+    epochs_for,
+    passes_to_ignore,
+    reset,
+    starting_weights,
+)
 
 MEAN, STD = [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]
 CPU_BATCH = 4
 GPU_BATCH = 16  # what the library aims for, splitting it up to fit the GPU
-SETTLING_STEPS = 200
 FOLDERS = {"train": "train", "val": "valid", "test": "test"}
 
 
@@ -70,15 +76,6 @@ def last_checkpoint(folder: Path) -> Path | None:
         if (m := re.fullmatch(r"checkpoint_(\d+)\.ckpt", p.name)) and is_zipfile(p)
     ]
     return max(found)[1] if found else None
-
-
-def passes_to_ignore(epochs: int, steps: int) -> int:
-    """How many passes at the start may not become the final model.
-
-    The library picks the pass with the best mAP, which only compares scores within a class. A model
-    that has just started can win with 1% certainty for a whole class, and would never find it.
-    """
-    return min(math.ceil(SETTLING_STEPS / steps), epochs // 2)
 
 
 def _reporter(ctx: Context, epochs: int, output: Path) -> Any:
