@@ -47,4 +47,4 @@ docker rm -f visionforge-worker && docker volume rm visionforge-worker
 
 ## What was tested
 
-Training without a GPU is tested with every change. The NVIDIA and AMD images use the same code, but this project has not yet tested them on real GPUs. For AMD, not even the image build has been tested, so treat it as experimental.
+Training without a GPU is tested with every change. The NVIDIA and AMD images use the same code. The AMD image has been started on one real GPU, a Radeon RX 9070 XT in Windows with WSL 2. AMD support is still experimental, and the NVIDIA image has not yet been tested on a real GPU.
